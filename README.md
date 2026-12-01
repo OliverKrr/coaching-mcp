@@ -203,8 +203,9 @@ password exists anywhere — identity comes from the IdP, authorization from the
 ## Integrations (optional, per user)
 
 With `SECRETS_KEY` set, each user can connect third-party services on their account page —
-**Hevy** (strength logging; requires the user's own Hevy Pro API key) and **Intervals.icu**
-(training analytics; the user's own athlete id + API key). Credentials are validated live
+**Hevy** (strength logging; requires the user's own Hevy Pro API key), **Intervals.icu**
+(training analytics; the user's own athlete id + API key) and **Garmin Connect** (the user's own
+Garmin Personal API key). Credentials are validated live
 before being stored, sealed with AES-256-GCM under the server master key (a leaked database
 alone yields nothing; the AAD binds every ciphertext to its user), never rendered back, and
 removed with the account. Users without a stored credential see none of that service's tools;
@@ -222,6 +223,17 @@ the account page.
   Results are compact CSV meant to be heredoc'd into the assistant's code-execution sandbox;
   oversized results are refused with guidance instead of being silently diverted out of the
   conversation.
+- **Garmin Connect** (`garmin_api_*` tools): a passthrough to the Garmin Connect Personal API
+  driven by Garmin's own published OpenAPI spec, which the server loads from Garmin's docs page
+  (cached 6 h, last good copy kept if a refresh fails). `garmin_api_endpoints` documents the API
+  from that spec (index, search, full schema of one operation); `garmin_api_get` forwards any GET
+  operation the spec lists, with the user's key exchanged for a short-lived token; and
+  `garmin_api_request` (POST/PUT/PATCH/DELETE) is registered only while the spec lists such an
+  operation. Garmin's changes reach the tools on the next spec refresh with no server update.
+  Requests outside the spec, unsafe paths and the token service are refused before anything is
+  sent. JSON comes back verbatim. Files (the zipped original activity) and results past the inline
+  cap are parked in memory for 30 minutes and offered as a download link that opens only for the
+  same user, signed in to the account page.
 
 ## Connected MCP servers — the per-user gateway
 
@@ -381,6 +393,8 @@ guide always matches the server version that serves it.
 | `PROTECTED_APP_<NAME>_EMAILS` | —                             | Per-app email allowlist (required for anyone to reach the app)                                            |
 | `PROTECTED_APP_<NAME>_HEADER` | —                             | `Name: value` header added to every request forwarded to that app (a client-sent copy is replaced)        |
 | `HEVY_API_BASE`               | `https://api.hevyapp.com/v1`  | Hevy API base (override for tests)                                                                        |
+| `GARMIN_API_BASE`             | Garmin's API host             | Garmin Personal API base (override for tests)                                                             |
+| `GARMIN_DOCS_URL`             | Garmin's Swagger page         | Garmin spec source: docs page or plain OpenAPI JSON URL (override for tests)                              |
 | `GATEWAY_ALLOW_INSECURE`      | —                             | `1` relaxes the gateway SSRF policy (http + private hosts) — tests only, never production                 |
 | `INDEX_BUDGET_BYTES`          | `30000`                       | Size 'main' should stay under; session starts warn when over (never a hard cap)                           |
 | `TOOL_USAGE_MAX_AGE_DAYS`     | `180`                         | Retention for the aggregated per-tool usage counters shown on `/admin` (counts only, no payloads)         |

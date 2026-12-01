@@ -30,6 +30,7 @@ import {
   type Gateway,
 } from "./gateways.js";
 import { HevyClient } from "./integrations/hevy.js";
+import { GarminClient, garminDownloads } from "./integrations/garmin.js";
 import { IntervalsClient } from "./integrations/intervals.js";
 import type { ServeContext } from "./context.js";
 import {
@@ -117,6 +118,30 @@ export async function handleAccountRoute(
       await handleGatewayCallback(ctx, res, auth, url);
       return true;
     }
+    const garminDownload = /^\/account\/garmin\/downloads\/([A-Za-z0-9_-]{16,64})$/.exec(path);
+    if (garminDownload) {
+      const item = garminDownloads.get(garminDownload[1] as string, auth.userId);
+      if (!item) {
+        sendHtml(
+          res,
+          404,
+          page(
+            t.garminDownloadGone,
+            `<h1>${t.garminDownloadGone}</h1><p>${t.garminDownloadGoneBody}</p><p><a href="${base}/account">${t.title}</a></p>`,
+          ),
+        );
+        return true;
+      }
+      res.writeHead(200, {
+        "content-type": item.contentType,
+        "content-length": String(item.data.length),
+        "content-disposition": `attachment; filename="${item.filename}"`,
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+      res.end(item.data);
+      return true;
+    }
     return handleDataGet(ctx, res, auth, url, lang);
   }
 
@@ -171,6 +196,16 @@ export async function handleAccountRoute(
     }
     if (path === "/account/integrations/intervals/delete") {
       deleteUserSecret(ctx.authDb, auth.userId, "intervals_credentials");
+      redirect(res, `${base}/account`);
+      return true;
+    }
+    if (path === "/account/integrations/garmin") {
+      await saveGarminKey(ctx, res, auth, form.get("api_key") ?? "");
+      return true;
+    }
+    if (path === "/account/integrations/garmin/delete") {
+      deleteUserSecret(ctx.authDb, auth.userId, "garmin_personal_api_key");
+      garminDownloads.deleteUser(auth.userId);
       redirect(res, `${base}/account`);
       return true;
     }
@@ -293,6 +328,49 @@ async function saveIntervalsCredentials(
     JSON.stringify({ athleteId, apiKey }),
   );
   ctx.log(`intervals credentials configured for ${auth.userId}`);
+  redirect(res, `${base}/account`);
+}
+
+async function saveGarminKey(
+  ctx: ServeContext,
+  res: ServerResponse,
+  auth: WebAuth,
+  apiKey: string,
+): Promise<void> {
+  const base = ctx.cfg.publicUrl;
+  const key = apiKey.trim();
+  if (!ctx.cfg.secretsKey || !key) {
+    sendHtml(res, 400, page("Invalid request", "<h1>Invalid request</h1>"));
+    return;
+  }
+  let valid: boolean;
+  try {
+    valid = await new GarminClient(key).validateKey();
+  } catch (err) {
+    ctx.log(`garmin key validation failed: ${err instanceof Error ? err.message : String(err)}`);
+    sendHtml(
+      res,
+      502,
+      page(
+        "Garmin unreachable",
+        `<h1>Garmin is unreachable</h1><p>Could not verify the key right now — nothing was saved. Try again in a minute.</p><p><a href="${base}/account">Back to account</a></p>`,
+      ),
+    );
+    return;
+  }
+  if (!valid) {
+    sendHtml(
+      res,
+      400,
+      page(
+        "Key rejected",
+        `<h1>Garmin rejected this key</h1><p>Create a Personal API key in Garmin Connect on the web (account settings, Personal API) and paste it in full; an expired key is rejected too. Nothing was saved.</p><p><a href="${base}/account">Back to account</a></p>`,
+      ),
+    );
+    return;
+  }
+  setUserSecret(ctx.authDb, ctx.cfg.secretsKey, auth.userId, "garmin_personal_api_key", key);
+  ctx.log(`garmin key configured for ${auth.userId}`);
   redirect(res, `${base}/account`);
 }
 
@@ -525,11 +603,34 @@ ${icuForm(t.updateKey)}
       : `<p>Intervals.icu: ${badge("muted", t.notConnected)}</p>
 <p class="muted">${t.intervalsIntro}</p>
 ${icuForm(t.connectIntervals)}`;
+    const garminMeta = getUserSecretMeta(ctx.authDb, user.id, "garmin_personal_api_key");
+    const garminForm = (
+      label: string,
+      button: string,
+    ) => `<form method="post" action="${base}/account/integrations/garmin">
+<input type="hidden" name="csrf" value="${csrf}">
+<label for="garmin_key">${label}</label>
+<input type="password" id="garmin_key" name="api_key" autocomplete="off" required>
+<p><button>${button}</button></p>
+</form>`;
+    const garminBlock = garminMeta
+      ? `<p>Garmin Connect: ${badge("ok", t.connected)} <span class="muted">(${t.keyUpdated} ${htmlEscape(garminMeta.updated_at)} UTC)</span></p>
+<p class="muted">${t.garminExpiry}</p>
+${garminForm(t.replaceKey, t.updateKey)}
+<form method="post" action="${base}/account/integrations/garmin/delete">
+<input type="hidden" name="csrf" value="${csrf}">
+<button class="danger">${t.disconnectGarmin}</button>
+</form>`
+      : `<p>Garmin Connect: ${badge("muted", t.notConnected)}</p>
+<p class="muted">${t.garminIntro}</p>
+${garminForm(t.garminKeyLabel, t.connectGarmin)}`;
     integrationsCard = `<div class="card">
 <h2>${t.integrations}</h2>
 ${hevyBlock}
 <hr>
 ${icuBlock}
+<hr>
+${garminBlock}
 <p class="muted">${t.keysNote}</p>
 </div>`;
   }
@@ -747,6 +848,16 @@ const ACCOUNT_EN = {
   intervalsKeyLabel: "Intervals.icu API key:",
   connectIntervals: "Connect Intervals.icu",
   disconnectIntervals: "Disconnect Intervals.icu",
+  garminIntro:
+    "Connect your own Garmin Connect account with a Personal API key and your coach can read your Garmin data directly — sleep and sleep stages, HRV, Body Battery, stress, daily summaries, activities with Training Effect, VO2max, and the original activity files — always following Garmin's current API. Create the key in Garmin Connect on the web (account settings → Personal API); Garmin intends it for your own data only.",
+  garminKeyLabel: "Garmin Personal API key:",
+  garminExpiry:
+    "Garmin keys expire after the period you chose (Garmin emails you a week before). Paste the new key here when that happens.",
+  connectGarmin: "Connect Garmin",
+  disconnectGarmin: "Disconnect Garmin",
+  garminDownloadGone: "Download not available",
+  garminDownloadGoneBody:
+    "This download has expired (links last 30 minutes) or belongs to another account. Ask your coach to fetch the file again.",
   keysNote:
     "Keys are stored encrypted, are never shown again, and are removed with your account. New Claude conversations pick changes up immediately.",
   telegramIntro:
@@ -837,6 +948,16 @@ const ACCOUNT_DE: AccountStrings = {
   intervalsKeyLabel: "Intervals.icu-API-Key:",
   connectIntervals: "Intervals.icu verbinden",
   disconnectIntervals: "Intervals.icu trennen",
+  garminIntro:
+    "Verbinde dein eigenes Garmin-Connect-Konto mit einem Personal-API-Key, dann kann dein Coach deine Garmin-Daten direkt lesen — Schlaf und Schlafphasen, HRV, Body Battery, Stress, Tageszusammenfassungen, Aktivitäten mit Training Effect, VO2max und die Original-Aktivitätsdateien — immer passend zur aktuellen Garmin-API. Den Key erstellst du in Garmin Connect im Browser (Kontoeinstellungen → Personal API); Garmin sieht ihn nur für deine eigenen Daten vor.",
+  garminKeyLabel: "Garmin-Personal-API-Key:",
+  garminExpiry:
+    "Garmin-Keys laufen nach der gewählten Dauer ab (Garmin schickt eine Woche vorher eine E-Mail). Trag dann hier den neuen Key ein.",
+  connectGarmin: "Garmin verbinden",
+  disconnectGarmin: "Garmin trennen",
+  garminDownloadGone: "Download nicht verfügbar",
+  garminDownloadGoneBody:
+    "Dieser Download ist abgelaufen (Links gelten 30 Minuten) oder gehört zu einem anderen Konto. Bitte deinen Coach, die Datei noch einmal zu holen.",
   keysNote:
     "Keys werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht. Neue Claude-Unterhaltungen übernehmen Änderungen sofort.",
   telegramIntro:

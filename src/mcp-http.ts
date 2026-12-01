@@ -16,6 +16,13 @@ import {
   type MountedGateway,
 } from "./gateways.js";
 import { HevyClient, registerHevyTools } from "./integrations/hevy.js";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  GarminClient,
+  garminDownloads,
+  garminSpec,
+  registerGarminTools,
+} from "./integrations/garmin.js";
 import {
   IntervalsClient,
   parseIntervalsCredentials,
@@ -224,6 +231,27 @@ export class McpSessionManager {
       );
       const icuCreds = icuRaw ? parseIntervalsCredentials(icuRaw) : undefined;
       if (icuCreds) registerIntervalsTools(server, new IntervalsClient(icuCreds));
+      const garminKey = getUserSecret(
+        this.ctx.authDb,
+        secretsKey,
+        auth.userId,
+        "garmin_personal_api_key",
+      );
+      if (garminKey) {
+        // The write tool exists only while Garmin's spec lists a write
+        // operation; a slow spec fetch must not stall the session start.
+        const spec = await Promise.race([garminSpec.get(), delay(3000, undefined, { ref: false })]);
+        const userId = auth.userId;
+        registerGarminTools(server, new GarminClient(garminKey), {
+          spec: garminSpec,
+          writeTools:
+            (spec ?? garminSpec.cached())?.operations.some((o) => o.method !== "GET") ?? false,
+          stash: (data, filename, contentType) => {
+            const id = garminDownloads.put(userId, data, filename, contentType);
+            return id ? `${this.ctx.cfg.publicUrl}/account/garmin/downloads/${id}` : undefined;
+          },
+        });
+      }
     }
 
     if (mounted.length > 0) {

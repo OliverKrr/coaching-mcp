@@ -12,6 +12,7 @@ import {
   upsertUserOnLogin,
 } from "./auth/db.js";
 import { deleteAllUserSecrets } from "./auth/secrets.js";
+import { garminDownloads } from "./integrations/garmin.js";
 import { isEmailAllowed, registrationOpen } from "./auth/allowlist.js";
 import type { OidcIdentity } from "./auth/oidc.js";
 import type { ServeContext } from "./context.js";
@@ -128,6 +129,7 @@ export async function purgeUser(
   ctx.tenants.deleteUserData(userId);
   deleteUserGateways(ctx.authDb, userId);
   deleteAllUserSecrets(ctx.authDb, userId);
+  garminDownloads.deleteUser(userId);
   deleteUser(ctx.authDb, userId); // also removes tokens + web sessions
   ctx.log(`account deleted: ${user.email} (${userId})`);
   return user;

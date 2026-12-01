@@ -51,7 +51,7 @@ rather than editing either by hand, because a mismatch between them has happened
 - Current tool list with descriptions:
   `SEED_DIR=seed-template npx tsx src/cli-main.ts --db <scratch dir> tools`. It omits the
   per-session tools registered in `src/mcp-http.ts` (`request_quota_increase`, `notify_user`,
-  `refresh_connected_servers`, the Hevy and Intervals.icu tools from `src/integrations/`, and
+  `refresh_connected_servers`, the Hevy, Intervals.icu and Garmin tools from `src/integrations/`, and
   gateway-mounted upstream tools).
 - Environment variables: the table in `README.md` ("Environment variables (serve mode)"). It
   leaves out only `TELEGRAM_API_BASE`, which exists for tests. Stdio mode reads only `DATA_DIR`, `SEED_DIR`, the `HISTORY_*` vars and

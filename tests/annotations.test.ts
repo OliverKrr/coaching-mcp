@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createSchema } from "../src/db.js";
 import { HevyClient, registerHevyTools } from "../src/integrations/hevy.js";
 import { IntervalsClient, registerIntervalsTools } from "../src/integrations/intervals.js";
+import { GarminClient, GarminSpecSource, registerGarminTools } from "../src/integrations/garmin.js";
 import { registerDeleteTools } from "../src/tools/delete.js";
 import { registerEditTools } from "../src/tools/edit.js";
 import { registerHistoryTools } from "../src/tools/history.js";
@@ -60,6 +61,10 @@ function registeredTools(): Record<string, RegisteredTool> {
   registerSeedUpdateTools(server, db, seedDir);
   registerHevyTools(server, new HevyClient("test-key"));
   registerIntervalsTools(server, new IntervalsClient({ athleteId: "i0", apiKey: "test-key" }));
+  registerGarminTools(server, new GarminClient("test-key"), {
+    spec: new GarminSpecSource(),
+    writeTools: true,
+  });
   return (server as unknown as InternalServer)._registeredTools;
 }
 

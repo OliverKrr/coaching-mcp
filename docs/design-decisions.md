@@ -270,6 +270,35 @@ and never rendered back (the UI shows only "connected since"). Integration tools
 session, only for users with a stored key, so opt-in is structural, not a permission check inside
 the tool.
 
+### The Garmin integration follows Garmin's published spec instead of wrapping endpoints
+
+The Hevy and Intervals.icu tools are hand-written, so every upstream change needs a release. For
+Garmin's Personal API the server instead loads Garmin's own OpenAPI document. Garmin ships it as
+`JSON.parse('…')` inside the Swagger page's JS bundle, whose file name carries a build hash, so
+the loader reads the page, follows its same-origin script links and decodes the literal. It caches
+the result for 6 h and keeps the last good copy when a refresh fails, so a layout change on the
+docs site degrades documentation, not data access. That one document drives both the docs tool
+and the gate. `garmin_api_endpoints` renders it (index, search, one operation with every `$ref`
+expanded and cut to a size budget), and the request tools forward only `(method, path)` pairs it
+lists. A new or changed endpoint reaches users on the next refresh. A removed one stops working
+with a pointer to the index rather than an opaque 404.
+
+The gate is about scope, not trust. The base URL is fixed, paths are checked (absolute, no
+traversal or encoded separators, query only through `query`, never the token service) and
+redirects are refused, so no request can leave Garmin's host whatever the spec says. If the spec
+never loaded, reads still pass through unchecked (host and key bound them) and writes are
+refused. `garmin_api_request` (non-GET) registers only when the spec offers a write at session
+start, because Garmin's API is read-only today and an unusable destructive tool would only cost
+context and invite mistakes. The session start waits at most 3 s for the spec.
+
+Results that cannot be shown inline (binary files such as the zipped original activity, or JSON
+past the ~140k-char cap) go into an in-memory store for 30 minutes (a 128 MiB budget, oldest
+evicted first). The tool answers with a summary (size, zip listing, JSON outline) and a link under
+`/account/garmin/downloads/<id>` that is served only to the same user's account web session. The
+link may end up in a chat transcript, and a FIT file carries GPS tracks, so a bare unguessable URL
+was not enough. Nothing touches disk; disconnecting Garmin or deleting the account drops the
+user's entries.
+
 ## HTTP server and runtime
 
 ### No express

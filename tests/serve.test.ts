@@ -36,6 +36,13 @@ import {
   sampleHeapPct,
 } from "../src/serve.js";
 import { listen, MockIssuer, type MockIdentity } from "./helpers/mock-oidc.js";
+import {
+  GOOD_KEY as GARMIN_KEY,
+  MockGarmin,
+  baseSpec,
+  specWithWrites,
+} from "./helpers/mock-garmin.js";
+import { garminSpec } from "../src/integrations/garmin.js";
 
 // ---------------------------------------------------------------------------
 // Mock Hevy API + mock protected app (both on 127.0.0.1)
@@ -147,6 +154,9 @@ let closeApp: () => void;
 let sessions: McpSessionManager;
 const savedAllowlist = process.env.ALLOWED_EMAILS;
 const savedHevyBase = process.env.HEVY_API_BASE;
+const savedGarminBase = process.env.GARMIN_API_BASE;
+const savedGarminDocs = process.env.GARMIN_DOCS_URL;
+const mockGarmin = new MockGarmin();
 const savedRegistration = process.env.REGISTRATION;
 
 const ALICE = "alice@example.com";
@@ -155,6 +165,10 @@ const BOB = "bob@example.com";
 beforeAll(async () => {
   await issuer.start();
   process.env.HEVY_API_BASE = await listen(mockHevy);
+  await mockGarmin.start();
+  process.env.GARMIN_API_BASE = mockGarmin.base;
+  process.env.GARMIN_DOCS_URL = mockGarmin.docsUrl;
+  garminSpec.reset();
   const mockAppUrl = await listen(mockApp);
   authRateLimiter.configure(1_000_000); // the real limit is exercised in its own test
 
@@ -233,6 +247,12 @@ afterAll(async () => {
   else process.env.ALLOWED_EMAILS = savedAllowlist;
   if (savedHevyBase === undefined) delete process.env.HEVY_API_BASE;
   else process.env.HEVY_API_BASE = savedHevyBase;
+  await mockGarmin.stop();
+  garminSpec.reset();
+  if (savedGarminBase === undefined) delete process.env.GARMIN_API_BASE;
+  else process.env.GARMIN_API_BASE = savedGarminBase;
+  if (savedGarminDocs === undefined) delete process.env.GARMIN_DOCS_URL;
+  else process.env.GARMIN_DOCS_URL = savedGarminDocs;
   if (savedRegistration === undefined) delete process.env.REGISTRATION;
   else process.env.REGISTRATION = savedRegistration;
 });
@@ -1295,6 +1315,176 @@ describe("hardening", () => {
       expect(other.status).toBe(201);
     } finally {
       authRateLimiter.configure(1_000_000);
+    }
+  });
+});
+
+describe("Garmin integration", () => {
+  async function connectGarmin(cookie: string, key: string): Promise<Response> {
+    const csrf =
+      /name="csrf" value="([^"]+)"/.exec(
+        await (await fetch(`${base}/account`, { headers: { cookie } })).text(),
+      )?.[1] ?? "";
+    return fetch(`${base}/account/integrations/garmin`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf, api_key: key }),
+      redirect: "manual",
+    });
+  }
+
+  it("connects Garmin after live validation, rejects bad keys, never renders the key", async () => {
+    const cookie = await accountLogin(ALICE);
+    expect((await connectGarmin(cookie, "wrong-key")).status).toBe(400);
+    let account = await (await fetch(`${base}/account`, { headers: { cookie } })).text();
+    expect(account).toMatch(/Garmin Connect: <span[^>]*>not connected/);
+
+    expect((await connectGarmin(cookie, GARMIN_KEY)).status).toBe(302);
+    account = await (await fetch(`${base}/account`, { headers: { cookie } })).text();
+    expect(account).toMatch(/Garmin Connect: <span[^>]*>connected/);
+    expect(account).not.toContain(GARMIN_KEY);
+  });
+
+  it("serves the passthrough only to users with a key, read tools only while the spec has no writes", async () => {
+    const alice = await oauthLogin(ALICE);
+    const clientA = await mcpClient(alice.access);
+    try {
+      const names = (await clientA.listTools()).tools.map((t) => t.name);
+      expect(names).toContain("garmin_api_get");
+      expect(names).toContain("garmin_api_endpoints");
+      expect(names).not.toContain("garmin_api_request");
+
+      const hrv = toolText(
+        await clientA.callTool({
+          name: "garmin_api_get",
+          arguments: { path: "/hrv-service/hrv/daily/2026-11-01/2026-11-02" },
+        }),
+      );
+      expect(JSON.parse(hrv)).toMatchObject({ hrvSummaries: [{ calendarDate: "2026-11-01" }, {}] });
+      const index = toolText(
+        await clientA.callTool({ name: "garmin_api_endpoints", arguments: {} }),
+      );
+      expect(index).toContain("GET /hrv-service/hrv/daily/{fromDate}/{toDate}");
+    } finally {
+      await clientA.close();
+    }
+
+    const bob = await oauthLogin(BOB);
+    const clientB = await mcpClient(bob.access);
+    try {
+      const names = (await clientB.listTools()).tools.map((t) => t.name);
+      expect(names.some((n) => n.startsWith("garmin_"))).toBe(false);
+    } finally {
+      await clientB.close();
+    }
+  });
+
+  it("hands out downloads only to the signed-in owner", async () => {
+    const alice = await oauthLogin(ALICE);
+    const client = await mcpClient(alice.access);
+    let link = "";
+    try {
+      const answer = toolText(
+        await client.callTool({
+          name: "garmin_api_get",
+          arguments: { path: "/download-service/files/activity/12345" },
+        }),
+      );
+      expect(answer).toContain("12345_ACTIVITY.fit");
+      link = /(http\S+\/account\/garmin\/downloads\/\S+)/.exec(answer)?.[1] ?? "";
+      expect(link.startsWith(`${base}/account/garmin/downloads/`)).toBe(true);
+    } finally {
+      await client.close();
+    }
+
+    const anonymous = await fetch(link, { redirect: "manual" });
+    expect(anonymous.status).toBe(302); // to the account sign-in gate
+
+    const bobCookie = await accountLogin(BOB);
+    expect((await fetch(link, { headers: { cookie: bobCookie } })).status).toBe(404);
+
+    const aliceCookie = await accountLogin(ALICE);
+    const file = await fetch(link, { headers: { cookie: aliceCookie } });
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-disposition")).toBe('attachment; filename="12345.zip"');
+    expect(file.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.compare(Buffer.from(await file.arrayBuffer()), Buffer.from(mockGarmin.zip))).toBe(
+      0,
+    );
+
+    const gone = await fetch(`${base}/account/garmin/downloads/AAAAAAAAAAAAAAAAAAAAAAAA`, {
+      headers: { cookie: aliceCookie },
+    });
+    expect(gone.status).toBe(404);
+  });
+
+  it("adds the write tool for new sessions once Garmin's spec offers writes", async () => {
+    mockGarmin.spec = specWithWrites();
+    garminSpec.reset();
+    try {
+      const alice = await oauthLogin(ALICE);
+      const client = await mcpClient(alice.access);
+      try {
+        const names = (await client.listTools()).tools.map((t) => t.name);
+        expect(names).toContain("garmin_api_request");
+        const created = toolText(
+          await client.callTool({
+            name: "garmin_api_request",
+            arguments: {
+              method: "POST",
+              path: "/workout-service/workout",
+              body: { workoutName: "Z2" },
+            },
+          }),
+        );
+        expect(JSON.parse(created)).toMatchObject({ received: { workoutName: "Z2" } });
+      } finally {
+        await client.close();
+      }
+    } finally {
+      mockGarmin.spec = baseSpec();
+      garminSpec.reset();
+    }
+  });
+
+  it("disconnecting removes the tools and the user's parked downloads", async () => {
+    const before = await oauthLogin(ALICE);
+    const first = await mcpClient(before.access);
+    let link = "";
+    try {
+      const answer = toolText(
+        await first.callTool({
+          name: "garmin_api_get",
+          arguments: { path: "/download-service/files/activity/999" },
+        }),
+      );
+      link = /(http\S+\/account\/garmin\/downloads\/\S+)/.exec(answer)?.[1] ?? "";
+    } finally {
+      await first.close();
+    }
+    const cookie = await accountLogin(ALICE);
+    expect((await fetch(link, { headers: { cookie } })).status).toBe(200);
+
+    const csrf =
+      /name="csrf" value="([^"]+)"/.exec(
+        await (await fetch(`${base}/account`, { headers: { cookie } })).text(),
+      )?.[1] ?? "";
+    const res = await fetch(`${base}/account/integrations/garmin/delete`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf }),
+      redirect: "manual",
+    });
+    expect(res.status).toBe(302);
+    expect((await fetch(link, { headers: { cookie } })).status).toBe(404);
+
+    const after = await oauthLogin(ALICE);
+    const client = await mcpClient(after.access);
+    try {
+      const names = (await client.listTools()).tools.map((t) => t.name);
+      expect(names.some((n) => n.startsWith("garmin_"))).toBe(false);
+    } finally {
+      await client.close();
     }
   });
 });
