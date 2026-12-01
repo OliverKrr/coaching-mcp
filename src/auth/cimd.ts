@@ -45,9 +45,11 @@ export function parseMetadataDocument(
   if (redirectUris.length === 0) return "it lists no redirect_uris";
   // This server issues public-client tokens only ("none" + PKCE). A client
   // that cannot use "none" must not be accepted on a weaker method.
-  const plural = Array.isArray(d.token_endpoint_auth_methods)
-    ? d.token_endpoint_auth_methods.map(String)
-    : undefined;
+  // The list of methods a client can use is published as
+  // `token_endpoint_auth_methods_supported` (ChatGPT's document) or
+  // `token_endpoint_auth_methods`; the singular field is only a preference.
+  const listed = d.token_endpoint_auth_methods_supported ?? d.token_endpoint_auth_methods;
+  const plural = Array.isArray(listed) ? listed.map(String) : undefined;
   const singular =
     typeof d.token_endpoint_auth_method === "string" ? d.token_endpoint_auth_method : undefined;
   const methods = plural ?? (singular ? [singular] : ["none"]);

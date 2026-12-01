@@ -1478,11 +1478,22 @@ describe("several AI apps on one account, client metadata, RFC 9207", () => {
     }
 
     it("logs in a client identified by its metadata URL, with its published name", async () => {
+      // The shape ChatGPT publishes: private_key_jwt preferred, "none" also supported.
       const clientId = publish("/oauth/client.json", {
-        client_name: "ChatGPT",
+        client_uri: "https://chatgpt.example/",
         redirect_uris: [CHATGPT_REDIRECT],
         token_endpoint_auth_method: "private_key_jwt",
-        token_endpoint_auth_methods: ["none", "private_key_jwt"],
+        token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+        grant_types: [
+          "authorization_code",
+          "refresh_token",
+          "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        ],
+        response_types: ["code"],
+        client_name: "ChatGPT",
+        logo_uri: "https://chatgpt.example/logo.png",
+        token_endpoint_auth_signing_alg: "RS256",
+        jwks_uri: "https://chatgpt.example/oauth/jwks.json",
       });
       const { access, redirect } = await loginWith(ALICE, clientId, CHATGPT_REDIRECT);
       expect(redirect.searchParams.get("iss")).toBe(base);
@@ -1509,7 +1520,11 @@ describe("several AI apps on one account, client metadata, RFC 9207", () => {
       ],
       [
         "a client that cannot use public-client auth",
-        { redirect_uris: [CHATGPT_REDIRECT], token_endpoint_auth_methods: ["private_key_jwt"] },
+        {
+          redirect_uris: [CHATGPT_REDIRECT],
+          token_endpoint_auth_method: "private_key_jwt",
+          token_endpoint_auth_methods_supported: ["private_key_jwt"],
+        },
         "token_endpoint_auth_method",
       ],
       ["a document without redirect URIs", { redirect_uris: [] }, "no redirect_uris"],

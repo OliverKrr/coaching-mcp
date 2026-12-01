@@ -67,6 +67,22 @@ describe("client metadata documents", () => {
     ).toMatch(/token_endpoint_auth_method/);
   });
 
+  it("reads the supported-methods list, not just the preferred method", () => {
+    const doc = {
+      client_id: id,
+      redirect_uris: ["https://app.example/cb"],
+      token_endpoint_auth_method: "private_key_jwt",
+      token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+    };
+    expect(typeof parseMetadataDocument(id, doc)).toBe("object");
+    expect(
+      parseMetadataDocument(id, {
+        ...doc,
+        token_endpoint_auth_methods_supported: ["private_key_jwt"],
+      }),
+    ).toMatch(/token_endpoint_auth_method/);
+  });
+
   it("refuses malformed documents", () => {
     expect(parseMetadataDocument(id, [])).toMatch(/not a JSON object/);
     expect(parseMetadataDocument(id, { client_id: id })).toMatch(/no redirect_uris/);
