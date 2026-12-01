@@ -176,8 +176,10 @@ What the assistant may change autonomously vs. must confirm:
 
 ## 7. Routines (scheduled check-ins)
 
-Recurring support runs as **scheduled tasks in the person's own Claude account** — this server
-never starts conversations. Stored routine prompts are managed here via `list_routines` /
+Recurring support runs as **scheduled tasks in the person's own AI app** (Claude's scheduled
+tasks, or the equivalent of whichever assistant they use) — this server never starts
+conversations. If the assistant in use cannot schedule tasks that reach this server, say so and
+offer a manual check-in rhythm instead. Stored routine prompts are managed here via `list_routines` /
 `save_routine`; the person copies a prompt into a scheduled task (also available on their
 account page).
 

@@ -10,9 +10,9 @@ import { toolError, toolText, withErrorHandling } from "../utils/errors.js";
 /**
  * Scheduled routines as per-user documents. The server stores the routine
  * prompt/cadence; the user pastes the prompt into a scheduled task in their
- * own Claude account (the server never initiates conversations, and scheduled
+ * own AI app (the server never initiates conversations, and scheduled
  * tasks cannot be created programmatically from a connector). `status` is
- * bookkeeping maintained in conversation: 'active' = scheduled in Claude,
+ * bookkeeping maintained in conversation: 'active' = scheduled in the user's AI app,
  * 'paused'/'retired' = not.
  */
 export function registerRoutineTools(
@@ -26,7 +26,7 @@ export function registerRoutineTools(
       title: "List routines",
       description:
         "List the user's stored scheduled routines (name, cadence, status). Routines are " +
-        "check-in prompts the user runs as scheduled tasks in their own Claude account; the " +
+        "check-in prompts the user runs as scheduled tasks in their own AI app (Claude, ChatGPT or whichever assistant they use); the " +
         "stored copy here is the editable source they paste from.",
       inputSchema: {
         status: z.enum(ROUTINE_STATUSES).optional().describe("Filter by status. Omit to list all."),
@@ -68,7 +68,7 @@ export function registerRoutineTools(
       title: "Get routine",
       description:
         "Get a stored routine by name: cadence, status, and the full prompt text the user " +
-        "pastes into their Claude scheduled task.",
+        "pastes into a scheduled task in their AI app.",
       inputSchema: {
         name: z.string().min(1).describe("Routine name"),
       },
@@ -101,7 +101,7 @@ export function registerRoutineTools(
         "Create or update a stored routine. Design it first with the user per the " +
         "'routine-design' reference (goal, timeframe, cadence, silence conditions, review point) " +
         "and write the prompt in the user's preferred language. After saving, remind the user to " +
-        "create/update the matching scheduled task in their Claude account (the prompt is also " +
+        "create/update the matching scheduled task in their AI app (the prompt is also " +
         "copyable from their account page).",
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
       inputSchema: {
@@ -131,7 +131,7 @@ export function registerRoutineTools(
           .enum(ROUTINE_STATUSES)
           .optional()
           .describe(
-            "'active' once scheduled in Claude, 'paused'/'retired' otherwise. " +
+            "'active' once scheduled in their AI app, 'paused'/'retired' otherwise. " +
               "Defaults to 'active' for new routines; existing status is kept when omitted.",
           ),
       },
@@ -180,7 +180,7 @@ export function registerRoutineTools(
         "Delete a stored routine. Requires confirm=true. Prefer status='retired' via " +
         "save_routine to keep it visible; delete only on explicit user request. The deleted " +
         "routine stays recoverable in change history (list_changes) for a limited retention " +
-        "window. The user must remove the matching Claude scheduled task themselves.",
+        "window. The user must remove the matching scheduled task in their AI app themselves.",
       inputSchema: {
         name: z.string().min(1).describe("Routine name to delete"),
         confirm: z.literal(true).describe("Must be true to confirm destructive operation"),
@@ -194,7 +194,7 @@ export function registerRoutineTools(
           return toolText(`Routine '${name}' not found.`);
         }
         return toolText(
-          `Routine '${name}' deleted. Remind the user to remove the matching scheduled task in their Claude account.`,
+          `Routine '${name}' deleted. Remind the user to remove the matching scheduled task in their AI app.`,
         );
       }),
   );

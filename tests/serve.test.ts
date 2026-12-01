@@ -1319,6 +1319,243 @@ describe("hardening", () => {
   });
 });
 
+describe("several AI apps on one account, client metadata, RFC 9207", () => {
+  const CHATGPT_REDIRECT = "https://chatgpt.example/connector/oauth/cb-1";
+
+  async function dcr(body: Record<string, unknown>): Promise<string> {
+    const res = await fetch(`${base}/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { client_id: string }).client_id;
+  }
+
+  /** The full authorize → IdP → callback → token flow for any client. */
+  async function loginWith(
+    email: string,
+    clientId: string,
+    redirectUri: string,
+  ): Promise<{ access: string; redirect: URL }> {
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier, "ascii").digest("base64url");
+    const authorizeUrl =
+      `${base}/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=${challenge}` +
+      `&code_challenge_method=S256&state=st-1&resource=${encodeURIComponent(base)}`;
+    const r3 = await runAuthorizeFlow({ sub: `sub-${email}`, email }, authorizeUrl);
+    expect(r3.status).toBe(302);
+    const redirect = new URL(r3.headers.get("location") ?? "");
+    const tokenRes = await fetch(`${base}/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: redirect.searchParams.get("code") ?? "",
+        code_verifier: verifier,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        resource: base,
+      }),
+    });
+    expect(tokenRes.status).toBe(200);
+    return { access: ((await tokenRes.json()) as { access_token: string }).access_token, redirect };
+  }
+
+  async function accountHtml(cookie: string): Promise<string> {
+    return (await fetch(`${base}/account`, { headers: { cookie } })).text();
+  }
+
+  it("advertises RFC 9207 and client metadata documents", async () => {
+    const meta = (await (
+      await fetch(`${base}/.well-known/oauth-authorization-server`)
+    ).json()) as Record<string, unknown>;
+    expect(meta.authorization_response_iss_parameter_supported).toBe(true);
+    expect(meta.client_id_metadata_document_supported).toBe(true);
+    expect(meta.code_challenge_methods_supported).toEqual(["S256"]);
+  });
+
+  it("returns iss on success and error redirects", async () => {
+    const clientId = await dcr({ redirect_uris: [CHATGPT_REDIRECT], client_name: "ChatGPT" });
+    const { redirect } = await loginWith(ALICE, clientId, CHATGPT_REDIRECT);
+    expect(redirect.searchParams.get("iss")).toBe(base);
+    expect(redirect.searchParams.get("state")).toBe("st-1");
+
+    const bad = await fetch(
+      `${base}/authorize?response_type=token&client_id=${clientId}` +
+        `&redirect_uri=${encodeURIComponent(CHATGPT_REDIRECT)}&state=s2`,
+      { redirect: "manual" },
+    );
+    const errUrl = new URL(bad.headers.get("location") ?? "");
+    expect(errUrl.searchParams.get("error")).toBe("invalid_request");
+    expect(errUrl.searchParams.get("iss")).toBe(base);
+  });
+
+  it("lets two AI apps use one account at the same time and disconnects them separately", async () => {
+    const claudeId = await dcr({ redirect_uris: [REDIRECT_URI], client_name: "Claude" });
+    const gptId = await dcr({ redirect_uris: [CHATGPT_REDIRECT], client_name: "ChatGPT" });
+    const claude = await loginWith(BOB, claudeId, REDIRECT_URI);
+    const gpt = await loginWith(BOB, gptId, CHATGPT_REDIRECT);
+
+    const a = await mcpClient(claude.access);
+    const b = await mcpClient(gpt.access);
+    try {
+      // Both sessions are live side by side; a write from one is read by the other.
+      await a.callTool({ name: "append_journal", arguments: { entry: "multi-ai marker from A" } });
+      const seen = toolText(await b.callTool({ name: "get_journal", arguments: { limit: 5 } }));
+      expect(seen).toContain("multi-ai marker from A");
+
+      const cookie = await accountLogin(BOB);
+      let html = await accountHtml(cookie);
+      expect(html).toContain("Connected AI apps");
+      expect(html).toContain("<strong>Claude</strong>");
+      expect(html).toContain("<strong>ChatGPT</strong>");
+
+      const csrf = /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
+      const res = await fetch(`${base}/account/clients/disconnect`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf, client_id: gptId }),
+        redirect: "manual",
+      });
+      expect(res.status).toBe(302);
+
+      // ChatGPT's token is dead at its next request; Claude's session keeps working.
+      await expect(b.callTool({ name: "get_journal", arguments: { limit: 1 } })).rejects.toThrow();
+      const stillA = toolText(await a.callTool({ name: "get_journal", arguments: { limit: 1 } }));
+      expect(stillA).toContain("multi-ai marker from A");
+      html = await accountHtml(cookie);
+      expect(html).toContain("<strong>Claude</strong>");
+      expect(html).not.toContain("<strong>ChatGPT</strong>");
+
+      // A forged disconnect for another user's client changes nothing.
+      const other = await fetch(`${base}/account/clients/disconnect`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ csrf: "wrong", client_id: claudeId }),
+        redirect: "manual",
+      });
+      expect(other.status).toBe(403);
+      expect(
+        toolText(await a.callTool({ name: "get_journal", arguments: { limit: 1 } })),
+      ).toContain("multi-ai marker");
+    } finally {
+      await a.close().catch(() => {});
+      await b.close().catch(() => {});
+    }
+  });
+
+  describe("client ID metadata documents", () => {
+    let docServer: Server;
+    let docBase = "";
+    const docs = new Map<string, unknown>();
+    const savedInsecure = process.env.GATEWAY_ALLOW_INSECURE;
+
+    beforeAll(async () => {
+      docServer = createServer((req, res) => {
+        const doc = docs.get(req.url ?? "");
+        if (doc === undefined) {
+          res.writeHead(404).end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(doc));
+      });
+      docBase = await listen(docServer);
+      process.env.GATEWAY_ALLOW_INSECURE = "1"; // the mock document lives on http://127.0.0.1
+    });
+
+    afterAll(async () => {
+      if (savedInsecure === undefined) delete process.env.GATEWAY_ALLOW_INSECURE;
+      else process.env.GATEWAY_ALLOW_INSECURE = savedInsecure;
+      await new Promise<void>((resolve) => docServer.close(() => resolve()));
+    });
+
+    function publish(path: string, doc: Record<string, unknown>): string {
+      const clientId = `${docBase}${path}`;
+      docs.set(path, { client_id: clientId, ...doc });
+      return clientId;
+    }
+
+    it("logs in a client identified by its metadata URL, with its published name", async () => {
+      const clientId = publish("/oauth/client.json", {
+        client_name: "ChatGPT",
+        redirect_uris: [CHATGPT_REDIRECT],
+        token_endpoint_auth_method: "private_key_jwt",
+        token_endpoint_auth_methods: ["none", "private_key_jwt"],
+      });
+      const { access, redirect } = await loginWith(ALICE, clientId, CHATGPT_REDIRECT);
+      expect(redirect.searchParams.get("iss")).toBe(base);
+      const client = await mcpClient(access);
+      try {
+        expect((await client.listTools()).tools.length).toBeGreaterThan(10);
+      } finally {
+        await client.close();
+      }
+      const html = await accountHtml(await accountLogin(ALICE));
+      expect(html).toContain("<strong>ChatGPT</strong>");
+    });
+
+    it.each([
+      [
+        "a redirect URI the document does not list",
+        { redirect_uris: ["https://elsewhere.example/cb"] },
+        "Invalid client or redirect URI",
+      ],
+      [
+        "a document whose client_id differs",
+        { client_id: "https://other.example/c.json", redirect_uris: [CHATGPT_REDIRECT] },
+        "does not equal the URL",
+      ],
+      [
+        "a client that cannot use public-client auth",
+        { redirect_uris: [CHATGPT_REDIRECT], token_endpoint_auth_methods: ["private_key_jwt"] },
+        "token_endpoint_auth_method",
+      ],
+      ["a document without redirect URIs", { redirect_uris: [] }, "no redirect_uris"],
+    ])("refuses %s", async (_label, doc, message) => {
+      const path = `/c/${randomBytes(6).toString("hex")}.json`;
+      const clientId = `${docBase}${path}`;
+      docs.set(path, { client_id: clientId, ...doc });
+      const res = await fetch(
+        `${base}/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}` +
+          `&redirect_uri=${encodeURIComponent(CHATGPT_REDIRECT)}&code_challenge=x&code_challenge_method=S256`,
+        { redirect: "manual" },
+      );
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain(message);
+    });
+
+    it("refuses an unreachable document and a plain-http client id in production mode", async () => {
+      const missing = await fetch(
+        `${base}/authorize?response_type=code&client_id=${encodeURIComponent(`${docBase}/nope.json`)}` +
+          `&redirect_uri=${encodeURIComponent(CHATGPT_REDIRECT)}&code_challenge=x`,
+        { redirect: "manual" },
+      );
+      expect(missing.status).toBe(400);
+      expect(await missing.text()).toContain("could not be fetched");
+
+      delete process.env.GATEWAY_ALLOW_INSECURE;
+      try {
+        const insecure = await fetch(
+          `${base}/authorize?response_type=code&client_id=${encodeURIComponent("http://127.0.0.1:9/c.json")}` +
+            `&redirect_uri=${encodeURIComponent(CHATGPT_REDIRECT)}&code_challenge=x`,
+          { redirect: "manual" },
+        );
+        expect(await insecure.text()).toContain("must be an https URL");
+        const internal = await fetch(
+          `${base}/authorize?response_type=code&client_id=${encodeURIComponent("https://127.0.0.1/c.json")}` +
+            `&redirect_uri=${encodeURIComponent(CHATGPT_REDIRECT)}&code_challenge=x`,
+          { redirect: "manual" },
+        );
+        expect(await internal.text()).toContain("private or internal address");
+      } finally {
+        process.env.GATEWAY_ALLOW_INSECURE = "1";
+      }
+    });
+  });
+});
+
 describe("Garmin integration", () => {
   async function connectGarmin(cookie: string, key: string): Promise<Response> {
     const csrf =

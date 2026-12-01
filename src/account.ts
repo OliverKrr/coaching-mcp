@@ -9,6 +9,9 @@ import { startAccountLogin } from "./auth/oauth.js";
 import {
   createTelegramLinkToken,
   deleteWebSession,
+  listUserClients,
+  revokeUserClient,
+  type ConnectedClient,
   getUser,
   getWebSession,
   setUserTelegramChat,
@@ -209,6 +212,15 @@ export async function handleAccountRoute(
       redirect(res, `${base}/account`);
       return true;
     }
+    if (path === "/account/clients/disconnect") {
+      const clientId = form.get("client_id") ?? "";
+      const n = clientId ? revokeUserClient(ctx.authDb, auth.userId, clientId) : 0;
+      // Every MCP request re-checks its token, so this app is cut off at its
+      // next call while the user's other AI apps keep their sessions.
+      if (n > 0) ctx.log(`ai app disconnected for ${auth.userId}`);
+      redirect(res, `${base}/account`);
+      return true;
+    }
     if (path === "/account/telegram/unlink") {
       setUserTelegramChat(ctx.authDb, auth.userId, null);
       redirect(res, `${base}/account`);
@@ -233,6 +245,54 @@ export async function handleAccountRoute(
   }
 
   return false;
+}
+
+/** What to call a connected client: its registered name, else the host it returns to. */
+export function clientLabel(
+  c: Pick<ConnectedClient, "clientId" | "clientName" | "redirectUris">,
+): string {
+  if (c.clientName) return c.clientName;
+  const hosts = new Set<string>();
+  for (const uri of [...c.redirectUris, c.clientId]) {
+    try {
+      const url = new URL(uri);
+      if (url.protocol === "https:" || url.protocol === "http:") hosts.add(url.hostname);
+    } catch {
+      // a bare registered id or a custom scheme: no host to show
+    }
+  }
+  return hosts.size ? [...hosts].join(", ") : "";
+}
+
+function aiAppsCard(ctx: ServeContext, userId: string, csrf: string, t: AccountStrings): string {
+  const base = ctx.cfg.publicUrl;
+  const clients = listUserClients(ctx.authDb, userId);
+  const rows = clients
+    .map(
+      (c) => `<tr>
+<td><strong>${htmlEscape(clientLabel(c) || t.aiAppUnknown)}</strong></td>
+<td>${htmlEscape(c.connectedAt)} UTC</td>
+<td>${htmlEscape(c.lastUsedAt ?? "—")}${c.lastUsedAt ? " UTC" : ""}</td>
+<td><form method="post" action="${base}/account/clients/disconnect">
+<input type="hidden" name="csrf" value="${csrf}">
+<input type="hidden" name="client_id" value="${htmlEscape(c.clientId)}">
+<button class="danger">${t.aiAppDisconnect}</button>
+</form></td>
+</tr>`,
+    )
+    .join("\n");
+  return `<div class="card">
+<h2>${t.aiAppsTitle}</h2>
+<p class="muted">${t.aiAppsIntro}</p>
+${
+  clients.length
+    ? `<table>
+<tr><th>${t.aiAppName}</th><th>${t.aiAppConnected}</th><th>${t.aiAppLastUsed}</th><th></th></tr>
+${rows}
+</table>`
+    : `<p class="muted">${t.aiAppsNone}</p>`
+}
+</div>`;
 }
 
 async function saveHevyKey(
@@ -730,6 +790,7 @@ ${telegramBlock(ctx, user, csrf, t)}
 <p class="muted">${t.zipNote}</p>
 </div>
 
+${aiAppsCard(ctx, user.id, csrf, t)}
 ${integrationsCard}
 ${gatewaysCard}
 ${appsCard}
@@ -831,6 +892,16 @@ const ACCOUNT_EN = {
   download: "Download everything (zip)",
   zipNote:
     "The zip contains every document as markdown plus a restorable copy of your database — the complete record this server holds about you.",
+  aiAppsTitle: "Connected AI apps",
+  aiAppsIntro:
+    "The AI assistants connected to your coaching account — Claude, ChatGPT, Gemini, Le Chat or any other app that speaks MCP. Several can be connected at the same time; they all work on the same coaching record. Disconnecting one signs that app out at its next request and leaves the others untouched; reconnect it from the app.",
+  aiAppsNone:
+    "No AI app is connected yet. Add this server's URL as a connector in your AI assistant (see the setup guide).",
+  aiAppName: "App",
+  aiAppConnected: "Connected",
+  aiAppLastUsed: "Last used",
+  aiAppDisconnect: "Disconnect",
+  aiAppUnknown: "Unnamed app",
   integrations: "Integrations",
   connected: "connected",
   notConnected: "not connected",
@@ -859,14 +930,14 @@ const ACCOUNT_EN = {
   garminDownloadGoneBody:
     "This download has expired (links last 30 minutes) or belongs to another account. Ask your coach to fetch the file again.",
   keysNote:
-    "Keys are stored encrypted, are never shown again, and are removed with your account. New Claude conversations pick changes up immediately.",
+    "Keys are stored encrypted, are never shown again, and are removed with your account. New conversations in your AI app pick changes up immediately.",
   telegramIntro:
     "Connect the server's Telegram bot: it notifies you about your access and storage quota, your coach can push scheduled check-in summaries to your phone, and anything you text the bot lands in your coaching journal for the next session.",
   telegramConnect: "Connect on Telegram →",
   telegramUnlink: "Disconnect Telegram",
   gwTitle: "Connected MCP servers",
   gwIntro:
-    "Attach other MCP servers here and their tools appear in your coaching conversations — so one Claude connector is enough even on plans that allow only one. You sign in to each server as yourself (your own account and subscription there); credentials are stored encrypted, never shown again, and removed with your account.",
+    "Attach other MCP servers here and their tools appear in your coaching conversations — so one connector is enough even where your AI app allows only one. You sign in to each server as yourself (your own account and subscription there); credentials are stored encrypted, never shown again, and removed with your account.",
   gwSuggested: "Suggested:",
   gwGetUrlAt: "Get your personal MCP URL at",
   gwThen: ", then",
@@ -894,7 +965,7 @@ const ACCOUNT_EN = {
     "This server's tools appear as <code>prefix_toolname</code> so you can always tell which server a tool comes from (e.g. <code>icusync_get_activities</code>). Left empty, it is derived from the name. Must be unique among your servers; a–z, 0–9, _.",
   gwAdd: "Add &amp; connect",
   gwOauthNote:
-    "Servers with their own sign-in open an authorization page — like adding a connector in Claude. New Claude conversations pick up the tools immediately.",
+    "Servers with their own sign-in open an authorization page — like adding a connector in your AI app. New conversations pick up the tools immediately.",
   tools: "Tools",
   dangerTitle: "Danger zone",
   dangerIntro:
@@ -931,6 +1002,16 @@ const ACCOUNT_DE: AccountStrings = {
   download: "Alles herunterladen (zip)",
   zipNote:
     "Das Zip enthält jedes Dokument als Markdown plus eine wiederherstellbare Kopie deiner Datenbank — alles, was dieser Server über dich speichert.",
+  aiAppsTitle: "Verbundene KI-Apps",
+  aiAppsIntro:
+    "Die KI-Assistenten, die mit deinem Coaching-Konto verbunden sind — Claude, ChatGPT, Gemini, Le Chat oder jede andere App, die MCP spricht. Mehrere können gleichzeitig verbunden sein; alle arbeiten mit derselben Coaching-Akte. Trennen meldet diese App bei ihrer nächsten Anfrage ab und lässt die anderen unberührt; neu verbinden geht aus der App heraus.",
+  aiAppsNone:
+    "Noch keine KI-App verbunden. Füge die URL dieses Servers in deinem KI-Assistenten als Connector hinzu (siehe Anleitung).",
+  aiAppName: "App",
+  aiAppConnected: "Verbunden seit",
+  aiAppLastUsed: "Zuletzt genutzt",
+  aiAppDisconnect: "Trennen",
+  aiAppUnknown: "Unbenannte App",
   integrations: "Integrationen",
   connected: "verbunden",
   notConnected: "nicht verbunden",
@@ -959,14 +1040,14 @@ const ACCOUNT_DE: AccountStrings = {
   garminDownloadGoneBody:
     "Dieser Download ist abgelaufen (Links gelten 30 Minuten) oder gehört zu einem anderen Konto. Bitte deinen Coach, die Datei noch einmal zu holen.",
   keysNote:
-    "Keys werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht. Neue Claude-Unterhaltungen übernehmen Änderungen sofort.",
+    "Keys werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht. Neue Unterhaltungen in deiner KI-App übernehmen Änderungen sofort.",
   telegramIntro:
     "Verbinde den Telegram-Bot dieses Servers: er informiert dich über Zugang und Speicherkontingent, dein Coach kann geplante Check-in-Zusammenfassungen aufs Handy schicken, und alles, was du dem Bot schreibst, landet für die nächste Session in deinem Coaching-Journal.",
   telegramConnect: "Auf Telegram verbinden →",
   telegramUnlink: "Telegram trennen",
   gwTitle: "Verbundene MCP-Server",
   gwIntro:
-    "Hänge hier weitere MCP-Server an, dann stehen ihre Tools in deinen Coaching-Unterhaltungen bereit — ein Claude-Connector genügt, auch in Tarifen, die nur einen erlauben. Du meldest dich bei jedem Server als du selbst an (eigenes Konto und Abo dort); Zugangsdaten werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht.",
+    "Hänge hier weitere MCP-Server an, dann stehen ihre Tools in deinen Coaching-Unterhaltungen bereit — ein Connector genügt, auch wo deine KI-App nur einen erlaubt. Du meldest dich bei jedem Server als du selbst an (eigenes Konto und Abo dort); Zugangsdaten werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht.",
   gwSuggested: "Vorschläge:",
   gwGetUrlAt: "Hol dir deine persönliche MCP-URL auf",
   gwThen: ", dann",
@@ -994,7 +1075,7 @@ const ACCOUNT_DE: AccountStrings = {
     "Die Tools dieses Servers erscheinen als <code>prefix_toolname</code>, damit immer erkennbar ist, von welchem Server ein Tool stammt (z. B. <code>icusync_get_activities</code>). Leer gelassen wird das Präfix aus dem Namen abgeleitet. Muss unter deinen Servern eindeutig sein; a–z, 0–9, _.",
   gwAdd: "Hinzufügen &amp; verbinden",
   gwOauthNote:
-    "Server mit eigener Anmeldung öffnen eine Autorisierungsseite — wie beim Hinzufügen eines Connectors in Claude. Neue Claude-Unterhaltungen übernehmen die Tools sofort.",
+    "Server mit eigener Anmeldung öffnen eine Autorisierungsseite — wie beim Hinzufügen eines Connectors in deiner KI-App. Neue Unterhaltungen übernehmen die Tools sofort.",
   tools: "Tools",
   dangerTitle: "Gefahrenzone",
   dangerIntro:

@@ -36,7 +36,7 @@ injury awareness.
 5. **Injury & health history** — current niggles, past injuries, anything a plan must respect.
 6. **Equipment & environment** — shoes/bike/devices, gym access, terrain and climate.
 7. **Data sources** — which platform records completed workouts and wellness (or none); whether
-   a fitness-data connector is available in their Claude account.
+   a fitness-data connector is available in their AI app, or connected on their account page.
 8. **Strength** — whether strength work is part of the plan (if not, delete the strength
    reference and section rows).
 

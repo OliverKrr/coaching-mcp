@@ -76,7 +76,15 @@ and name every day with its calendar date in weekly plans.`;
 <h2>${t.setupTitle}</h2>
 <ol>
 <li>${t.step1}</li>
-<li>${t.step2}<br><code class="selectall">${htmlEscape(base)}</code></li>
+<li>${t.step2}<br><code class="selectall">${htmlEscape(base)}</code>
+<ul>
+<li>${t.clientClaude}</li>
+<li>${t.clientChatgpt}</li>
+<li>${t.clientGemini}</li>
+<li>${t.clientLechat}</li>
+<li>${t.clientOther}</li>
+</ul>
+<span class="muted">${t.multiAi}</span></li>
 <li>${t.step3}</li>
 <li>${t.step4}</li>
 <li>${t.step5}</li>
@@ -212,23 +220,34 @@ ${cards || `<p class="muted">${t.routinesNoTemplates}</p>`}`,
 const EN = {
   title: "Your AI coaching hub",
   intro:
-    "A personal coaching memory for Claude — training, nutrition, or any life topic you pick: your goals, plans, journal, and open items — private, per person, editable by you. Access is per person: request it with your first sign-in, the operator approves.",
+    "A personal coaching memory for your AI assistant — Claude, ChatGPT, Gemini, Le Chat or any other app that speaks MCP — for training, nutrition, or any life topic you pick: your goals, plans, journal, and open items — private, per person, editable by you. Access is per person: request it with your first sign-in, the operator approves.",
   setupTitle: "Set up in five steps",
   step1:
     "<strong>Request access.</strong> The first time you sign in with Google (next two steps), your access request goes to the operator of this server — you'll see a confirmation page. Once approved, simply sign in again. Tip: connect Telegram on that page (see below) and the bot messages you the moment you're in.",
   step2:
-    "<strong>Connect Claude.</strong> In the Claude app or claude.ai (Pro/Max plan): Settings → Connectors → <em>Add custom connector</em> → paste this URL:",
+    "<strong>Connect your AI assistant.</strong> Add this URL as a custom connector (some apps call it an MCP server or a custom app):",
+  clientClaude:
+    "<strong>Claude</strong> (app or claude.ai): Settings → Connectors → <em>Add custom connector</em>.",
+  clientChatgpt:
+    "<strong>ChatGPT</strong> (on the web): turn on developer mode in the settings, then add a custom MCP server or connector with this URL and OAuth sign-in.",
+  clientGemini:
+    "<strong>Gemini</strong> (gemini.google.com, where Google offers it): Settings → Connected apps → <em>Custom apps</em> → add a custom app.",
+  clientLechat: "<strong>Le Chat</strong> (Mistral): Connectors → add a custom MCP connector.",
+  clientOther:
+    "<strong>Other apps</strong> (Cursor, VS Code, Gemini CLI, Codex and more): add a remote MCP server with this URL; they handle the sign-in the same way.",
+  multiAi:
+    "Menus change between app versions and plans; look for “connector”, “MCP server” or “custom app”. You can connect several assistants at once — they share one coaching record, and your account page lists them under <em>Connected AI apps</em>.",
   step3:
     "<strong>Sign in with Google</strong> when the browser window opens, and allow the connection.",
   step4:
-    "<strong>Create a Claude Project</strong> called e.g. “Coaching” and paste the project instructions below into its instructions field. (Optional, but it makes every conversation start correctly.)",
+    "<strong>Create a project</strong> (a Claude project, a ChatGPT project, a Gemini Gem or whatever your app calls it) named e.g. “Coaching” and paste the instructions below into its instructions field. (Optional, but it makes every conversation start correctly.)",
   step5:
-    "<strong>Start your first conversation</strong> in that project. The coach will interview you — language, goals, and which topics you want coaching on (training, nutrition, or anything else) — and build your personal coaching knowledge base from it. Just answer; nothing to configure.",
+    "<strong>Start your first conversation</strong> there. The coach will interview you — language, goals, and which topics you want coaching on (training, nutrition, or anything else) — and build your personal coaching knowledge base from it. Just answer; nothing to configure.",
   projectTitle: "Project instructions (copy & paste)",
-  projectIntro: "Paste this into your Claude project's instructions and adapt freely:",
+  projectIntro: "Paste this into your project's instructions and adapt freely:",
   optionalTitle: "Optional integrations — more data, better coaching",
   optionalFitness:
-    '<strong>Fitness data:</strong> connect your training platform so the coach sees real load, wellness, and plans — e.g. intervals.icu via an MCP connector such as <a href="https://icusync.icu/" target="_blank" rel="noopener noreferrer">IcuSync</a>. Attach it on your account page under <em>Connected MCP servers</em> and its tools ride along in this one connector — so this works even on Claude plans that allow only a single custom connector. (You sign in to that service as yourself, with your own account there; on paid Claude plans you can alternatively add it as a second connector directly.) Coaching works without it; data-driven check-ins work better with it.',
+    '<strong>Fitness data:</strong> connect your training platform so the coach sees real load, wellness, and plans — e.g. intervals.icu via an MCP connector such as <a href="https://icusync.icu/" target="_blank" rel="noopener noreferrer">IcuSync</a>, or Garmin Connect directly on your account page (Integrations). Attach other MCP servers on your account page under <em>Connected MCP servers</em> and their tools ride along in this one connector — so this works even where your AI app allows only a single custom connector. (You sign in to that service as yourself, with your own account there.) Coaching works without it; data-driven check-ins work better with it.',
   optionalHevy:
     "<strong>Strength logging (Hevy):</strong> connect your own Hevy account on the account page (Integrations — requires Hevy Pro) and the coach can read your workouts and manage routines directly.",
   telegramTitle: "Telegram (optional): notifications, coach pushes & quick capture",
@@ -242,21 +261,21 @@ const EN = {
     "<strong>Done.</strong> No phone number or Telegram profile data reaches this server — the link only tells the bot which coaching account your chat belongs to. Bot chats travel through Telegram's servers (not end-to-end encrypted), so treat captures like any normal chat message. Disconnect anytime on your account page.",
   telegramNote:
     "The connect link only appears when the operator has set up a Telegram bot for this server.",
-  codeTitle: "Claude Code on your own computer (optional)",
+  codeTitle: "A coding agent on your own computer (optional)",
   codeBody:
-    "Coach from <strong>Claude Code</strong> too: a workspace on your computer where Claude runs real analyses of your data (charts, statistics) while everything it learns stays here. On a computer that is always on, your phone can open sessions there through Remote Control, and your routines can run on a schedule. Claude Code sets it up itself: install it, sign in with the same Claude account that has this connector, and tell it:",
+    "Coach from <strong>Claude Code</strong> too: a workspace on your computer where the agent runs real analyses of your data (charts, statistics) while everything it learns stays here. On a computer that is always on, your phone can open sessions there through Remote Control, and your routines can run on a schedule. Claude Code sets it up itself: install it, sign in, connect this server, and tell it the sentence below. Other agents (Codex, Gemini CLI) can connect to this server too; the ready-made workspace setup is written for Claude Code.",
   codeAsk:
     "Set up my coaching workspace on this computer, using the setup guide from my coaching server.",
-  codeNote: "Claude asks before it changes anything outside the workspace folder.",
+  codeNote: "The agent asks before it changes anything outside the workspace folder.",
   routinesTitle: "Automatic check-ins (optional)",
   routinesBody:
-    "Let the coach come to you: a weekly review, a meal-planning check-in, a morning readiness check — as scheduled tasks in your own Claude account. How it works:",
+    "Let the coach come to you: a weekly review, a meal-planning check-in, a morning readiness check — as scheduled tasks in your own AI app (Claude's scheduled tasks, for example). How it works:",
   routinesIntro:
-    "Routines run as scheduled tasks in YOUR Claude account — the coaching server never starts conversations itself. Setting one up:",
+    "Routines run as scheduled tasks in YOUR AI app — the coaching server never starts conversations itself. Your app must be able to run scheduled tasks with this connector; Claude can. If you use several assistants, schedule each routine in only one of them. Setting one up:",
   routinesStep1:
     "<strong>Design it with your coach.</strong> In a normal conversation, say what you want (e.g. “a weekly check-in for my meal planning”). The coach designs the prompt with you — in your language, around your goal and timeframe — and stores it under Account → Routines.",
   routinesStep2:
-    "<strong>Schedule it in Claude.</strong> Create a scheduled task with the routine's cadence and paste the stored prompt into it. The task runs that <em>pasted copy</em> — the routine stored here is the master, and the two are never synced automatically.",
+    "<strong>Schedule it in your AI app.</strong> Create a scheduled task with the routine's cadence and paste the stored prompt into it. The task runs that <em>pasted copy</em> — the routine stored here is the master, and the two are never synced automatically.",
   routinesStep3:
     "<strong>Improve it anytime.</strong> Reply directly in a run's chat to try adjustments, then make the change permanent: ask your coach in a normal conversation (or edit the routine here), and paste the updated prompt into the scheduled task again — an edit here never reaches the scheduled task on its own.",
   routinesFooter:
@@ -267,7 +286,7 @@ const EN = {
   routinesNoTemplates: "No templates available on this server.",
   ownTitle: "Your routines",
   ownIntro:
-    "Designed with your coach. The routine stored here is the master copy; the Claude scheduled task runs whatever prompt you last pasted into it. After any change here, copy the prompt into the scheduled task again — nothing syncs automatically.",
+    "Designed with your coach. The routine stored here is the master copy; the scheduled task in your AI app runs whatever prompt you last pasted into it. After any change here, copy the prompt into the scheduled task again — nothing syncs automatically.",
   ownNone: "No routines yet — ask your coach to design a check-in with you.",
   ownEdit: "edit",
   ownShowPrompt: "Show prompt (copy & paste into a scheduled task)",
@@ -285,23 +304,35 @@ const EN = {
 const DE: typeof EN = {
   title: "Dein KI-Coaching-Hub",
   intro:
-    "Ein persönliches Coaching-Gedächtnis für Claude — Training, Ernährung oder jedes andere Lebensthema deiner Wahl: deine Ziele, Pläne, dein Journal und offene Punkte — privat, pro Person, von dir selbst editierbar. Zugang pro Person: mit der ersten Anmeldung anfragen, der Betreiber schaltet frei.",
+    "Ein persönliches Coaching-Gedächtnis für deinen KI-Assistenten — Claude, ChatGPT, Gemini, Le Chat oder jede andere App, die MCP spricht — für Training, Ernährung oder jedes andere Lebensthema deiner Wahl: deine Ziele, Pläne, dein Journal und offene Punkte — privat, pro Person, von dir selbst editierbar. Zugang pro Person: mit der ersten Anmeldung anfragen, der Betreiber schaltet frei.",
   setupTitle: "Einrichtung in fünf Schritten",
   step1:
     "<strong>Zugang anfragen.</strong> Bei deiner ersten Google-Anmeldung (nächste zwei Schritte) geht deine Zugangsanfrage an den Betreiber dieses Servers — du siehst eine Bestätigungsseite. Nach der Freischaltung meldest du dich einfach erneut an. Tipp: verbinde auf dieser Seite Telegram (siehe unten), dann meldet sich der Bot, sobald du drin bist.",
   step2:
-    "<strong>Claude verbinden.</strong> In der Claude-App oder auf claude.ai (Pro/Max-Abo): Einstellungen → Connectors → <em>Eigenen Connector hinzufügen</em> → diese URL einfügen:",
+    "<strong>KI-Assistenten verbinden.</strong> Füge diese URL als eigenen Connector hinzu (manche Apps nennen es MCP-Server oder eigene App):",
+  clientClaude:
+    "<strong>Claude</strong> (App oder claude.ai): Einstellungen → Connectors → <em>Eigenen Connector hinzufügen</em>.",
+  clientChatgpt:
+    "<strong>ChatGPT</strong> (im Browser): in den Einstellungen den Entwicklermodus einschalten, dann einen eigenen MCP-Server bzw. Connector mit dieser URL und OAuth-Anmeldung anlegen.",
+  clientGemini:
+    "<strong>Gemini</strong> (gemini.google.com, wo Google es anbietet): Einstellungen → Verbundene Apps → <em>Eigene Apps</em> → eigene App hinzufügen.",
+  clientLechat:
+    "<strong>Le Chat</strong> (Mistral): Connectors → eigenen MCP-Connector hinzufügen.",
+  clientOther:
+    "<strong>Andere Apps</strong> (Cursor, VS Code, Gemini CLI, Codex und mehr): einen Remote-MCP-Server mit dieser URL hinzufügen; die Anmeldung läuft genauso.",
+  multiAi:
+    "Menüs ändern sich zwischen App-Versionen und Tarifen; such nach „Connector“, „MCP-Server“ oder „eigene App“. Du kannst mehrere Assistenten gleichzeitig verbinden — sie teilen sich eine Coaching-Akte, und deine Account-Seite listet sie unter <em>Verbundene KI-Apps</em>.",
   step3:
     "<strong>Mit Google anmelden</strong>, sobald sich das Browser-Fenster öffnet, und die Verbindung erlauben.",
   step4:
-    "<strong>Claude-Projekt anlegen</strong>, z. B. „Coaching“, und die Projekt-Anweisungen unten in das Anweisungsfeld einfügen. (Optional, sorgt aber dafür, dass jede Unterhaltung richtig startet.)",
+    "<strong>Projekt anlegen</strong> (ein Claude-Projekt, ein ChatGPT-Projekt, ein Gemini-Gem oder wie deine App es nennt), z. B. „Coaching“, und die Anweisungen unten in das Anweisungsfeld einfügen. (Optional, sorgt aber dafür, dass jede Unterhaltung richtig startet.)",
   step5:
-    "<strong>Erste Unterhaltung starten</strong> in diesem Projekt. Der Coach interviewt dich — Sprache, Ziele und welche Themen du gecoacht haben willst (Training, Ernährung oder etwas ganz anderes) — und baut daraus deine persönliche Coaching-Wissensbasis auf. Einfach antworten; nichts zu konfigurieren.",
+    "<strong>Erste Unterhaltung starten</strong>, dort. Der Coach interviewt dich — Sprache, Ziele und welche Themen du gecoacht haben willst (Training, Ernährung oder etwas ganz anderes) — und baut daraus deine persönliche Coaching-Wissensbasis auf. Einfach antworten; nichts zu konfigurieren.",
   projectTitle: "Projekt-Anweisungen (kopieren & einfügen)",
-  projectIntro: "Füge das in die Anweisungen deines Claude-Projekts ein und passe es frei an:",
+  projectIntro: "Füge das in die Anweisungen deines Projekts ein und passe es frei an:",
   optionalTitle: "Optionale Integrationen — mehr Daten, besseres Coaching",
   optionalFitness:
-    '<strong>Fitness-Daten:</strong> verbinde deine Trainingsplattform, damit der Coach echte Belastung, Wellness und Pläne sieht — z. B. intervals.icu über einen MCP-Connector wie <a href="https://icusync.icu/" target="_blank" rel="noopener noreferrer">IcuSync</a>. Hänge ihn auf deiner Account-Seite unter <em>Connected MCP servers</em> an, dann laufen seine Tools in diesem einen Connector mit — das funktioniert also auch mit Claude-Tarifen, die nur einen einzigen eigenen Connector erlauben. (Du meldest dich bei dem Dienst als du selbst an, mit deinem eigenen Konto dort; mit bezahltem Claude-Tarif kannst du ihn alternativ direkt als zweiten Connector hinzufügen.) Coaching funktioniert auch ohne; datengetriebene Check-ins werden damit deutlich besser.',
+    '<strong>Fitness-Daten:</strong> verbinde deine Trainingsplattform, damit der Coach echte Belastung, Wellness und Pläne sieht — z. B. intervals.icu über einen MCP-Connector wie <a href="https://icusync.icu/" target="_blank" rel="noopener noreferrer">IcuSync</a>, oder Garmin Connect direkt auf deiner Account-Seite (Integrationen). Weitere MCP-Server hängst du auf deiner Account-Seite unter <em>Connected MCP servers</em> an, dann laufen ihre Tools in diesem einen Connector mit — das funktioniert also auch, wo deine KI-App nur einen einzigen eigenen Connector erlaubt. (Du meldest dich bei dem Dienst als du selbst an, mit deinem eigenen Konto dort.) Coaching funktioniert auch ohne; datengetriebene Check-ins werden damit deutlich besser.',
   optionalHevy:
     "<strong>Krafttraining (Hevy):</strong> verbinde dein eigenes Hevy-Konto auf der Account-Seite (Integrationen — erfordert Hevy Pro), dann kann der Coach deine Workouts lesen und Routinen direkt verwalten.",
   telegramTitle: "Telegram (optional): Benachrichtigungen, Coach-Pushes & Quick Capture",
@@ -315,21 +346,21 @@ const DE: typeof EN = {
     "<strong>Fertig.</strong> Weder Telefonnummer noch Telegram-Profildaten erreichen diesen Server — der Link sagt dem Bot nur, zu welchem Coaching-Account dein Chat gehört. Bot-Chats laufen über Telegrams Server (nicht Ende-zu-Ende-verschlüsselt) — behandle Captures wie jede normale Chat-Nachricht. Trennen geht jederzeit auf der Account-Seite.",
   telegramNote:
     "Der Verbindungslink erscheint nur, wenn der Betreiber einen Telegram-Bot für diesen Server eingerichtet hat.",
-  codeTitle: "Claude Code auf deinem eigenen Rechner (optional)",
+  codeTitle: "Ein Coding-Agent auf deinem eigenen Rechner (optional)",
   codeBody:
-    "Coache auch aus <strong>Claude Code</strong>: ein Arbeitsordner auf deinem Rechner, in dem Claude echte Auswertungen deiner Daten rechnet (Diagramme, Statistik), während alles Gelernte hier gespeichert bleibt. Auf einem Rechner, der immer läuft, öffnet dein Handy dort per Remote Control Sitzungen, und deine Routinen laufen nach Zeitplan. Claude Code richtet das selbst ein: installieren, mit demselben Claude-Konto anmelden, das diesen Connector hat, und schreiben:",
+    "Coache auch aus <strong>Claude Code</strong>: ein Arbeitsordner auf deinem Rechner, in dem der Agent echte Auswertungen deiner Daten rechnet (Diagramme, Statistik), während alles Gelernte hier gespeichert bleibt. Auf einem Rechner, der immer läuft, öffnet dein Handy dort per Remote Control Sitzungen, und deine Routinen laufen nach Zeitplan. Claude Code richtet das selbst ein: installieren, anmelden, diesen Server verbinden und den Satz unten schreiben. Andere Agenten (Codex, Gemini CLI) können sich ebenfalls mit diesem Server verbinden; die fertige Workspace-Einrichtung ist für Claude Code geschrieben.",
   codeAsk:
     "Richte meinen Coaching-Workspace auf diesem Rechner ein, nach der Setup-Anleitung meines Coaching-Servers.",
-  codeNote: "Claude fragt, bevor es etwas außerhalb des Workspace-Ordners ändert.",
+  codeNote: "Der Agent fragt, bevor er etwas außerhalb des Workspace-Ordners ändert.",
   routinesTitle: "Automatische Check-ins (optional)",
   routinesBody:
-    "Lass den Coach auf dich zukommen: Weekly Review, Meal-Planning-Check-in, Morgen-Readiness-Check — als geplante Aufgaben in deinem eigenen Claude-Konto. So funktioniert es:",
+    "Lass den Coach auf dich zukommen: Weekly Review, Meal-Planning-Check-in, Morgen-Readiness-Check — als geplante Aufgaben in deiner eigenen KI-App (zum Beispiel die geplanten Aufgaben in Claude). So funktioniert es:",
   routinesIntro:
-    "Routinen laufen als geplante Aufgaben in DEINEM Claude-Konto — der Coaching-Server startet nie selbst Unterhaltungen. Einrichtung:",
+    "Routinen laufen als geplante Aufgaben in DEINER KI-App — der Coaching-Server startet nie selbst Unterhaltungen. Deine App muss geplante Aufgaben mit diesem Connector ausführen können; Claude kann das. Nutzt du mehrere Assistenten, plane jede Routine nur in einem davon. Einrichtung:",
   routinesStep1:
     "<strong>Mit dem Coach entwerfen.</strong> Sag in einer normalen Unterhaltung, was du willst (z. B. „einen wöchentlichen Check-in für meine Essensplanung“). Der Coach entwirft den Prompt mit dir — in deiner Sprache, um dein Ziel und deinen Zeitrahmen herum — und speichert ihn unter Account → Routines.",
   routinesStep2:
-    "<strong>In Claude planen.</strong> Eine geplante Aufgabe mit dem Rhythmus der Routine anlegen und den gespeicherten Prompt einfügen. Die Aufgabe führt diese <em>eingefügte Kopie</em> aus — die hier gespeicherte Routine ist das Original, und beide werden nie automatisch synchronisiert.",
+    "<strong>In deiner KI-App planen.</strong> Eine geplante Aufgabe mit dem Rhythmus der Routine anlegen und den gespeicherten Prompt einfügen. Die Aufgabe führt diese <em>eingefügte Kopie</em> aus — die hier gespeicherte Routine ist das Original, und beide werden nie automatisch synchronisiert.",
   routinesStep3:
     "<strong>Jederzeit verbessern.</strong> Antworte direkt im Chat eines Laufs, um Anpassungen auszuprobieren, und mach die Änderung dann dauerhaft: bitte deinen Coach in einer normalen Unterhaltung (oder bearbeite die Routine hier) — und füge den aktualisierten Prompt erneut in die geplante Aufgabe ein. Eine Änderung hier erreicht die geplante Aufgabe nie von selbst.",
   routinesFooter:
@@ -340,7 +371,7 @@ const DE: typeof EN = {
   routinesNoTemplates: "Auf diesem Server sind keine Vorlagen verfügbar.",
   ownTitle: "Deine Routinen",
   ownIntro:
-    "Mit deinem Coach entworfen. Die hier gespeicherte Routine ist das Original; die geplante Aufgabe in Claude führt den Prompt aus, den du zuletzt eingefügt hast. Nach jeder Änderung hier den Prompt erneut in die geplante Aufgabe kopieren — nichts synchronisiert sich automatisch.",
+    "Mit deinem Coach entworfen. Die hier gespeicherte Routine ist das Original; die geplante Aufgabe in deiner KI-App führt den Prompt aus, den du zuletzt eingefügt hast. Nach jeder Änderung hier den Prompt erneut in die geplante Aufgabe kopieren — nichts synchronisiert sich automatisch.",
   ownNone: "Noch keine Routinen — bitte deinen Coach, einen Check-in mit dir zu entwerfen.",
   ownEdit: "bearbeiten",
   ownShowPrompt: "Prompt anzeigen (kopieren & als geplante Aufgabe einfügen)",

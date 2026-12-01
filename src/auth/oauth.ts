@@ -5,6 +5,7 @@ import { htmlEscape, parseParams, readBody, redirect, sendHtml, sendJson } from 
 import { resolveLogin } from "../membership.js";
 import { page } from "../web/layout.js";
 import { emailText } from "../web/ui.js";
+import { isMetadataClientId, resolveMetadataClient } from "./cimd.js";
 import {
   consumeAuthCode,
   consumePendingAuth,
@@ -43,6 +44,11 @@ function oidcRedirectUri(ctx: ServeContext): string {
   return `${ctx.cfg.publicUrl}/oidc/callback`;
 }
 
+/** RFC 9207 `iss` for authorization responses: exactly the advertised issuer. */
+function issParam(ctx: ServeContext): string {
+  return `&iss=${encodeURIComponent(ctx.cfg.publicUrl)}`;
+}
+
 export function oauthMetadata(ctx: ServeContext): object {
   const base = ctx.cfg.publicUrl;
   return {
@@ -55,6 +61,12 @@ export function oauthMetadata(ctx: ServeContext): object {
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
     scopes_supported: [],
+    // RFC 9207: every authorization response carries `iss`, so a client can
+    // tell which server answered (ChatGPT then uses one stable redirect URI).
+    authorization_response_iss_parameter_supported: true,
+    // Clients may use an https URL serving their metadata as client_id
+    // instead of registering (src/auth/cimd.ts).
+    client_id_metadata_document_supported: true,
   };
 }
 
@@ -71,11 +83,19 @@ export async function handleRegister(
   res: ServerResponse,
 ): Promise<void> {
   let redirectUris: string[];
+  let meta: { clientName?: string; clientUri?: string };
   try {
-    const body = JSON.parse(await readBody(req)) as { redirect_uris?: unknown };
+    const body = JSON.parse(await readBody(req)) as {
+      redirect_uris?: unknown;
+      client_name?: unknown;
+      client_uri?: unknown;
+    };
     redirectUris = Array.isArray(body.redirect_uris)
       ? body.redirect_uris.filter((u): u is string => typeof u === "string")
       : [];
+    const text = (v: unknown, max: number) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+    meta = { clientName: text(body.client_name, 100), clientUri: text(body.client_uri, 300) };
   } catch {
     sendJson(res, 400, { error: "invalid_client_metadata" });
     return;
@@ -84,10 +104,11 @@ export async function handleRegister(
     sendJson(res, 400, { error: "invalid_redirect_uri" });
     return;
   }
-  const clientId = registerClient(ctx.authDb, redirectUris);
+  const clientId = registerClient(ctx.authDb, redirectUris, meta);
   sendJson(res, 201, {
     client_id: clientId,
     redirect_uris: redirectUris,
+    ...(meta.clientName ? { client_name: meta.clientName } : {}),
     token_endpoint_auth_method: "none",
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
@@ -103,7 +124,24 @@ export async function handleAuthorize(
   const q = url.searchParams;
   const clientId = q.get("client_id") ?? "";
   const redirectUri = q.get("redirect_uri") ?? "";
-  const registered = getClientRedirectUris(ctx.authDb, clientId);
+  let registered: string[] | undefined;
+  if (isMetadataClientId(clientId)) {
+    const resolved = await resolveMetadataClient(ctx, clientId);
+    if (typeof resolved === "string") {
+      sendHtml(
+        res,
+        400,
+        page(
+          "Invalid client",
+          `<h1>This app could not be connected</h1><p>Its client metadata was refused: ${htmlEscape(resolved)}.</p>`,
+        ),
+      );
+      return;
+    }
+    registered = resolved.redirectUris;
+  } else {
+    registered = getClientRedirectUris(ctx.authDb, clientId);
+  }
   // Never redirect to an unvalidated URI — client/redirect problems get a page.
   if (!registered || !registered.includes(redirectUri)) {
     sendHtml(
@@ -120,7 +158,7 @@ export async function handleAuthorize(
   const errorRedirect = (error: string): void => {
     const sep = redirectUri.includes("?") ? "&" : "?";
     const state = clientState ? `&state=${encodeURIComponent(clientState)}` : "";
-    redirect(res, `${redirectUri}${sep}error=${error}${state}`);
+    redirect(res, `${redirectUri}${sep}error=${error}${state}${issParam(ctx)}`);
   };
   const codeChallenge = q.get("code_challenge") ?? "";
   if (q.get("response_type") !== "code" || !codeChallenge) {
@@ -275,7 +313,10 @@ export async function handleOidcCallback(
   });
   const sep = client.redirectUri.includes("?") ? "&" : "?";
   const stateParam = client.clientState ? `&state=${encodeURIComponent(client.clientState)}` : "";
-  redirect(res, `${client.redirectUri}${sep}code=${encodeURIComponent(code)}${stateParam}`);
+  redirect(
+    res,
+    `${client.redirectUri}${sep}code=${encodeURIComponent(code)}${stateParam}${issParam(ctx)}`,
+  );
 }
 
 /**

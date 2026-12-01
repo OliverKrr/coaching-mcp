@@ -133,6 +133,7 @@ export function openAuthDatabase(dataDir: string): Database.Database {
 		);
 	`);
   migrateUsersTable(db);
+  migrateClientsTable(db);
   createToolUsageSchema(db);
   pruneToolUsage(db);
   return db;
@@ -155,6 +156,26 @@ function migrateUsersTable(db: Database.Database): void {
   ];
   for (const [column, decl] of wanted) {
     if (!existing.has(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${decl}`);
+  }
+}
+
+/**
+ * Additive clients-table migration: the display name a client registered
+ * with (DCR `client_name`, or the name in its metadata document) and where the
+ * registration came from, so the account page can list connected AI apps.
+ */
+function migrateClientsTable(db: Database.Database): void {
+  const existing = new Set(
+    (db.prepare("PRAGMA table_info(clients)").all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  const wanted: Array<[string, string]> = [
+    ["client_name", "TEXT"],
+    ["client_uri", "TEXT"],
+    ["kind", "TEXT NOT NULL DEFAULT 'dcr'"],
+    ["fetched_at", "INTEGER"],
+  ];
+  for (const [column, decl] of wanted) {
+    if (!existing.has(column)) db.exec(`ALTER TABLE clients ADD COLUMN ${column} ${decl}`);
   }
 }
 
@@ -366,13 +387,133 @@ export function consumeTelegramLinkToken(db: Database.Database, token: string): 
 // ---------------------------------------------------------------------------
 // dynamic client registration
 
-export function registerClient(db: Database.Database, redirectUris: string[]): string {
+export type ClientMeta = { clientName?: string; clientUri?: string };
+
+export function registerClient(
+  db: Database.Database,
+  redirectUris: string[],
+  meta: ClientMeta = {},
+): string {
   const clientId = randomToken(16);
-  db.prepare("INSERT INTO clients (client_id, redirect_uris) VALUES (?, ?)").run(
+  db.prepare(
+    "INSERT INTO clients (client_id, redirect_uris, client_name, client_uri) VALUES (?, ?, ?, ?)",
+  ).run(clientId, JSON.stringify(redirectUris), meta.clientName ?? null, meta.clientUri ?? null);
+  return clientId;
+}
+
+export type StoredClient = {
+  clientId: string;
+  redirectUris: string[];
+  clientName: string | null;
+  clientUri: string | null;
+  kind: "dcr" | "cimd";
+  /** Unix seconds of the last metadata-document fetch (CIMD clients only). */
+  fetchedAt: number | null;
+};
+
+export function getClient(db: Database.Database, clientId: string): StoredClient | undefined {
+  const row = db
+    .prepare(
+      "SELECT client_id, redirect_uris, client_name, client_uri, kind, fetched_at FROM clients WHERE client_id = ?",
+    )
+    .get(clientId) as
+    | {
+        client_id: string;
+        redirect_uris: string;
+        client_name: string | null;
+        client_uri: string | null;
+        kind: string;
+        fetched_at: number | null;
+      }
+    | undefined;
+  if (!row) return undefined;
+  return {
+    clientId: row.client_id,
+    redirectUris: JSON.parse(row.redirect_uris) as string[],
+    clientName: row.client_name,
+    clientUri: row.client_uri,
+    kind: row.kind === "cimd" ? "cimd" : "dcr",
+    fetchedAt: row.fetched_at,
+  };
+}
+
+/**
+ * A client identified by its metadata-document URL (CIMD): the row caches the
+ * document's redirect URIs and name, refreshed whenever the document is
+ * fetched again. The URL itself is the client id, so no secret is involved.
+ */
+export function upsertMetadataClient(
+  db: Database.Database,
+  clientId: string,
+  redirectUris: string[],
+  meta: ClientMeta,
+): void {
+  db.prepare(
+    `INSERT INTO clients (client_id, redirect_uris, client_name, client_uri, kind, fetched_at)
+     VALUES (?, ?, ?, ?, 'cimd', ?)
+     ON CONFLICT(client_id) DO UPDATE SET redirect_uris = excluded.redirect_uris,
+       client_name = excluded.client_name, client_uri = excluded.client_uri,
+       kind = 'cimd', fetched_at = excluded.fetched_at`,
+  ).run(
     clientId,
     JSON.stringify(redirectUris),
+    meta.clientName ?? null,
+    meta.clientUri ?? null,
+    now(),
   );
-  return clientId;
+}
+
+export type ConnectedClient = {
+  clientId: string;
+  clientName: string | null;
+  clientUri: string | null;
+  redirectUris: string[];
+  connectedAt: string;
+  lastUsedAt: string | null;
+};
+
+/**
+ * The AI apps a user is connected through: every client holding a live
+ * (unrevoked, unexpired) token for them. Each app registers as its own client,
+ * so several assistants can share one coaching account side by side.
+ */
+export function listUserClients(db: Database.Database, userId: string): ConnectedClient[] {
+  const rows = db
+    .prepare(
+      `SELECT t.client_id AS client_id, MIN(t.created_at) AS connected_at,
+              MAX(t.last_used_at) AS last_used_at,
+              c.client_name AS client_name, c.client_uri AS client_uri,
+              c.redirect_uris AS redirect_uris
+         FROM tokens t LEFT JOIN clients c ON c.client_id = t.client_id
+        WHERE t.user_id = ? AND t.revoked_at IS NULL AND t.expires_at >= ?
+        GROUP BY t.client_id
+        ORDER BY COALESCE(MAX(t.last_used_at), MIN(t.created_at)) DESC`,
+    )
+    .all(userId, now()) as Array<{
+    client_id: string;
+    connected_at: string;
+    last_used_at: string | null;
+    client_name: string | null;
+    client_uri: string | null;
+    redirect_uris: string | null;
+  }>;
+  return rows.map((r) => ({
+    clientId: r.client_id,
+    clientName: r.client_name,
+    clientUri: r.client_uri,
+    redirectUris: r.redirect_uris ? (JSON.parse(r.redirect_uris) as string[]) : [],
+    connectedAt: r.connected_at,
+    lastUsedAt: r.last_used_at,
+  }));
+}
+
+/** Disconnect one AI app: revoke its tokens for this user; other apps keep working. */
+export function revokeUserClient(db: Database.Database, userId: string, clientId: string): number {
+  return db
+    .prepare(
+      "UPDATE tokens SET revoked_at = ? WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL",
+    )
+    .run(now(), userId, clientId).changes;
 }
 
 export function getClientRedirectUris(

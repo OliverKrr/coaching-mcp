@@ -452,3 +452,27 @@ For users of the **training** topic, propose:
    item, e.g. `block-verdict-<name>`), and note this week's confounders in the journal entry as
    proposed block-log additions. The routine proposes; the log itself is edited in an
    interactive session.
+
+## 16 — 2026-12-01 — Any AI assistant, and several at once
+
+- Docs: SKILL.md, references/routine-design
+- Apply: auto
+
+This coaching record is no longer tied to Claude: the person may coach from ChatGPT, Gemini,
+Le Chat or another MCP-capable assistant, and from several of them at once. Two template passages
+changed:
+
+1. SKILL.md, section "Routines (scheduled check-ins)": routines run as scheduled tasks in the
+   person's own AI app (Claude's scheduled tasks, or the equivalent of whichever assistant they
+   use), and if the assistant in use cannot schedule tasks that reach this server, the coach says
+   so and offers a manual check-in rhythm instead. Where the user's routines section says
+   "Claude account", make it "AI app" with Claude as the example, in their language.
+2. The routine-design reference: same wording in "The model", and its platform reality check
+   gained two sentences, which you add verbatim (translated if the reference is in another
+   language): check that the person's assistant can run scheduled tasks with this server
+   connected before designing one, otherwise keep the routine as a prompt they paste themselves;
+   and if they coach from several assistants, schedule each routine in only one of them, or it
+   runs twice.
+
+Mention it in one line ("your coaching now works from other AI assistants too"); nothing else in
+their documents needs to change.

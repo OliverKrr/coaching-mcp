@@ -262,6 +262,25 @@ quota-checked, `TELEGRAM_CAPTURES_PER_HOUR` budget). Everything else gets a shor
 reply, never silence. The seeded coaching-method reference instructs the assistant to mirror
 routine pushes via `notify_user` when present and never mention it when absent.
 
+### Any MCP client may connect, and several per user
+
+Nothing in the OAuth server is specific to one assistant: redirect URIs are whatever a client
+registers, and tokens are scoped to (user, client). A user who connects Claude and ChatGPT holds
+two independent token chains on one coaching DB, refresh-reuse detection stays per client, and
+the account page's per-app disconnect revokes one chain. No MCP session is torn down for it:
+every request re-authenticates its bearer token, so the disconnected app fails at its next call
+while the others keep their sessions. Concurrent writes need no new mechanism, since each tool
+call is its own SQLite transaction and overwrites are already in change history. The server
+instructions ask assistants to re-read before rewriting and to prefer exact edits instead.
+
+Client ID metadata documents are supported because ChatGPT prefers them and they need no
+registration table growth per connect. The document is fetched only at `/authorize`, through
+the gateway SSRF guard with redirects refused and a 10 KB cap, must name its own URL as
+`client_id`, and must allow `none` among its token endpoint auth methods (this server issues
+public-client tokens with PKCE only). A cached copy serves for an hour and, if a refresh fails,
+for up to a day. Every authorization response carries `iss` (RFC 9207), which lets ChatGPT use one
+stable redirect URI instead of one per connection.
+
 ### User secrets are sealed, not just stored
 
 AES-256-GCM under `SECRETS_KEY` with the `userId:name` pair as AAD: a leaked auth.db yields

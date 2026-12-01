@@ -17,7 +17,7 @@ import { badge } from "./web/ui.js";
  * about the signed-in user — sections, references, journal entries, open
  * items, routines — viewable and editable in the browser, without a coaching
  * session. The routines view doubles as the copy source for pasting a stored
- * prompt into a Claude scheduled task.
+ * prompt into a scheduled task in their AI app.
  *
  * Server-rendered like the rest of the account surface. UI strings are
  * bilingual (DATA_EN / DATA_DE below); rare error pages deliberately stay
@@ -1193,7 +1193,7 @@ const DATA_EN = {
   routinesStored: "%N% stored",
   viewCopy: "view &amp; copy",
   routinesHint:
-    "Check-in prompts designed with your coach; copy them into scheduled tasks in your Claude account.",
+    "Check-in prompts designed with your coach; copy them into scheduled tasks in your AI app (e.g. Claude's scheduled tasks).",
   typeSection: "section",
   typeReference: "reference",
   savedNotice: "✓ Saved.",
@@ -1227,21 +1227,20 @@ const DATA_EN = {
   datePlaceholder: "YYYY-MM-DD",
   deleteItem: "Delete item",
   routinesIntro:
-    "Check-in prompts designed with your coach. To run one, copy its prompt into a scheduled task in your own Claude account with the cadence shown — the server never starts conversations itself. The routine stored here is the master; the scheduled task runs your last pasted copy, so re-copy the prompt after every edit.",
+    "Check-in prompts designed with your coach. To run one, copy its prompt into a scheduled task in your own AI app (e.g. a Claude scheduled task) with the cadence shown — the server never starts conversations itself. The routine stored here is the master; the scheduled task runs your last pasted copy, so re-copy the prompt after every edit.",
   open: "open",
   noRoutines:
     "No routines yet — ask your coach for a check-in routine and it will design one with you.",
   newRoutine: "New routine",
   routineWord: "routine",
-  routineSaved:
-    "✓ Saved. To apply the change, update the matching scheduled task in your Claude account.",
+  routineSaved: "✓ Saved. To apply the change, update the matching scheduled task in your AI app.",
   routineMeta: "Last updated %TS% UTC · status <strong>%STATUS%</strong> · cadence %CADENCE%",
   routineCopyHint:
-    "Select the prompt below and copy it into a Claude scheduled task with this cadence.",
+    "Select the prompt below and copy it into a scheduled task in your AI app with this cadence.",
   routineNamePlaceholder: "name (e.g. weekly-review)",
   cadenceLabel: "Cadence:",
   cadencePlaceholder: "e.g. weekly, Sunday ~19:00",
-  statusHint: "active = scheduled in Claude; paused/retired = not.",
+  statusHint: "active = scheduled in your AI app; paused/retired = not.",
   deleteRoutine: "Delete this routine",
   navHistory: "History",
   historyTitle: "Change history",
@@ -1290,7 +1289,7 @@ const DATA_DE: typeof DATA_EN = {
   routinesStored: "%N% gespeichert",
   viewCopy: "ansehen &amp; kopieren",
   routinesHint:
-    "Check-in-Prompts, mit deinem Coach entworfen; kopiere sie in geplante Aufgaben in deinem Claude-Konto.",
+    "Check-in-Prompts, mit deinem Coach entworfen; kopiere sie in geplante Aufgaben deiner KI-App (z. B. die geplanten Aufgaben in Claude).",
   typeSection: "Sektion",
   typeReference: "Referenz",
   savedNotice: "✓ Gespeichert.",
@@ -1325,22 +1324,22 @@ const DATA_DE: typeof DATA_EN = {
   datePlaceholder: "YYYY-MM-DD",
   deleteItem: "Punkt löschen",
   routinesIntro:
-    "Check-in-Prompts, die du mit deinem Coach entworfen hast. Zum Ausführen kopiere den Prompt in eine geplante Aufgabe in deinem eigenen Claude-Konto mit dem angegebenen Rhythmus — der Server startet nie selbst Unterhaltungen. Die hier gespeicherte Routine ist das Original; die geplante Aufgabe führt deine zuletzt eingefügte Kopie aus — nach jeder Änderung den Prompt also erneut kopieren.",
+    "Check-in-Prompts, die du mit deinem Coach entworfen hast. Zum Ausführen kopiere den Prompt in eine geplante Aufgabe deiner KI-App (z. B. eine geplante Aufgabe in Claude) mit dem angegebenen Rhythmus — der Server startet nie selbst Unterhaltungen. Die hier gespeicherte Routine ist das Original; die geplante Aufgabe führt deine zuletzt eingefügte Kopie aus — nach jeder Änderung den Prompt also erneut kopieren.",
   open: "öffnen",
   noRoutines:
     "Noch keine Routinen — bitte deinen Coach um eine Check-in-Routine, dann entwirft er sie mit dir.",
   newRoutine: "Neue Routine",
   routineWord: "Routine",
   routineSaved:
-    "✓ Gespeichert. Damit die Änderung wirkt, aktualisiere die passende geplante Aufgabe in deinem Claude-Konto.",
+    "✓ Gespeichert. Damit die Änderung wirkt, aktualisiere die passende geplante Aufgabe in deiner KI-App.",
   routineMeta:
     "Zuletzt aktualisiert %TS% UTC · Status <strong>%STATUS%</strong> · Rhythmus %CADENCE%",
   routineCopyHint:
-    "Markiere den Prompt unten und kopiere ihn in eine geplante Claude-Aufgabe mit diesem Rhythmus.",
+    "Markiere den Prompt unten und kopiere ihn in eine geplante Aufgabe deiner KI-App mit diesem Rhythmus.",
   routineNamePlaceholder: "Name (z. B. weekly-review)",
   cadenceLabel: "Rhythmus:",
   cadencePlaceholder: "z. B. wöchentlich, Sonntag ~19:00",
-  statusHint: "active = in Claude geplant; paused/retired = nicht.",
+  statusHint: "active = in deiner KI-App geplant; paused/retired = nicht.",
   deleteRoutine: "Diese Routine löschen",
   navHistory: "Verlauf",
   historyTitle: "Änderungsverlauf",

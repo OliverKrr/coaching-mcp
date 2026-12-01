@@ -7,18 +7,22 @@ intentions/WOOP, JITAI, habit-formation and goal-disengagement literature).
 
 ## The model
 
-A routine is a **stored prompt** the person runs as a scheduled task in their own Claude
-account. This server never starts conversations. The division of labor:
+A routine is a **stored prompt** the person runs as a scheduled task in their own AI app
+(Claude's scheduled tasks, for example, or the equivalent where they coach). This server never
+starts conversations. The division of labor:
 
 1. Design the routine together in a normal session (this document).
 2. Store it via `save_routine` (name, cadence, prompt) — prompt written in the person's
    preferred language.
-3. The person creates the scheduled task in Claude and pastes the prompt (also copyable from
+3. The person creates the scheduled task in their AI app and pastes the prompt (also copyable from
    their account page). Revisions: edit + re-save + they re-paste. `status` tracks whether it's
    actually scheduled ('active') or not ('paused'/'retired').
 
 Platform reality check: scheduled tasks run at most ~hourly and consumer plans cap daily runs —
-so design **few, high-value routines**, not many small ones.
+so design **few, high-value routines**, not many small ones. Platforms differ: check that the
+person's assistant can run scheduled tasks with this server connected before designing one; if it
+cannot, keep the routine as a prompt they paste into a conversation themselves. If they coach
+from several assistants, schedule each routine in only one of them, or it runs twice.
 
 ## Designing a routine (work through with the person)
 

@@ -5,14 +5,15 @@
 ![Node](https://img.shields.io/badge/node-%E2%89%A526-brightgreen)
 ![Web UI](https://img.shields.io/badge/web%20UI-zero%20JavaScript-8A2BE2)
 
-Multi-user coaching MCP server for Claude AI, backed by SQLite + FTS5. Serves a `SKILL.md`
+Multi-user coaching MCP server for AI assistants (Claude, ChatGPT, Gemini, Le Chat or any MCP client with remote-server OAuth support), backed by SQLite + FTS5. Serves a `SKILL.md`
 coaching knowledge base with full-text search, reference documents, a session journal, open
 items, and stored scheduled routines — one isolated database per user, with a **built-in OAuth
 2.1 authorization server** that federates login to an OIDC identity provider (Google by
 default). Coaching is **topic-based**: the server ships installable topic packs (endurance
 training, nutrition/meal planning, or any custom topic), and each user picks one or several
-during a conversational onboarding. Users connect from their own Claude accounts via the
-standard custom-connector flow; nobody handles tokens or secrets.
+during a conversational onboarding. Users connect from their own AI app via its standard
+custom-connector flow, and can connect several apps to the same account at once; nobody handles
+tokens or secrets.
 
 > Coaching one athlete in Claude Code, on a machine of your own? [coachctl](https://github.com/OliverKrr/coachctl)
 > is the single-user alternative: the record as plain files in a git workspace, a CLI instead of a
@@ -23,14 +24,14 @@ The same container serves a small human-facing site — setup guide, routines, a
 self-service account area — server-rendered, bilingual (English/German), dark-mode aware, and
 with **zero JavaScript** (`script-src 'none'`):
 
-| The setup guide every user starts from                         | Self-service account page (dark mode)                             |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| ![Setup guide landing page](docs/screenshots/landing.png)      | ![Account page in dark mode](docs/screenshots/account-dark.png)   |
-| **Routines — designed in chat, run as Claude scheduled tasks** | **Every document editable in the browser**                        |
-| ![Routines page](docs/screenshots/routines.png)                | ![Data editor with markdown preview](docs/screenshots/editor.png) |
+| The setup guide every user starts from                    | Self-service account page (dark mode)                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![Setup guide landing page](docs/screenshots/landing.png) | ![Account page in dark mode](docs/screenshots/account-dark.png)   |
+| **Routines — designed in chat, run as scheduled tasks**   | **Every document editable in the browser**                        |
+| ![Routines page](docs/screenshots/routines.png)           | ![Data editor with markdown preview](docs/screenshots/editor.png) |
 
 ```
-Claude (per-user MCP connector, OAuth 2.1 + PKCE)
+AI app — Claude, ChatGPT, Gemini, … (per-user MCP connector, OAuth 2.1 + PKCE)
    │
    ▼
 coaching-mcp serve (one container)
@@ -96,8 +97,9 @@ volumes:
   coaching_data:
 ```
 
-Then each user adds `https://coaching.example.com` as a custom connector in Claude
-(Settings → Connectors → Add custom connector) and signs in with the identity provider. Admins
+Then each user adds `https://coaching.example.com` as a custom connector in their AI app (in
+Claude: Settings → Connectors → Add custom connector; the setup guide at `PUBLIC_URL` lists
+ChatGPT, Gemini, Le Chat and others) and signs in with the identity provider. Admins
 are in immediately; everyone else lands as a pending request the admin approves (see "Who can
 log in"). A user's database is created on first successful login, seeded from the built-in
 template (below).
@@ -200,6 +202,25 @@ Privacy baseline: user isolation is structural (one SQLite file per user; the to
 ever sees a DB handle), logs carry user ids and event names but never content, and no per-user
 password exists anywhere — identity comes from the IdP, authorization from the membership state.
 
+## AI apps: any MCP client, several at once
+
+The server is not tied to one assistant. Its OAuth 2.1 authorization server offers what remote
+MCP clients negotiate: dynamic client registration (RFC 7591, with `client_name` stored for
+display), **client ID metadata documents** (an https `client_id` serving the client's redirect
+URIs and name, fetched through the same SSRF guard as gateways and cached for an hour), PKCE
+with S256, protected-resource metadata (RFC 9728) and the `iss` parameter on every
+authorization response (RFC 9207). Claude, ChatGPT's developer mode, Gemini's custom apps,
+Le Chat's MCP connectors and developer tools such as Cursor, VS Code or Gemini CLI connect
+through that same flow.
+
+Each app registers as its own client with its own tokens, so one user can coach from several
+assistants at the same time on one record. The account page lists them under **Connected AI
+apps** (name, connected since, last used) with a per-app disconnect, which revokes that app's
+tokens and leaves the others' sessions running. The server instructions tell every assistant
+that it may share the record with others (re-read before rewriting, prefer exact edits, log
+decisions in the journal) and to map Claude-flavoured examples (projects, scheduled tasks,
+code execution) onto its own platform's features.
+
 ## Integrations (optional, per user)
 
 With `SECRETS_KEY` set, each user can connect third-party services on their account page —
@@ -237,7 +258,8 @@ the account page.
 
 ## Connected MCP servers — the per-user gateway
 
-Free-plan Claude accounts allow only **one** custom MCP connector. So each user can attach
+Some AI apps and plans (free Claude accounts, for example) allow only **one** custom MCP
+connector. So each user can attach
 further MCP servers on their account page ("Connected MCP servers"), and their coaching
 sessions mount those servers' tools alongside the native ones — one connector carries
 everything. Requires `SECRETS_KEY`.
@@ -337,10 +359,11 @@ change needed.
 ## Scheduled routines
 
 Recurring check-ins (weekly review, meal planning, readiness checks) run as **scheduled tasks in
-each user's own Claude account** — the server never initiates conversations. The assistant
+each user's own AI app** (Claude's scheduled tasks, for example) — the server never initiates
+conversations. The assistant
 designs a routine with the user (guided by the seeded `routine-design` reference: goal,
 timeframe, cadence, silence conditions, review point), stores it via `save_routine` in the
-user's language, and the user pastes the prompt into a Claude scheduled task — from the chat or
+user's language, and the user pastes the prompt into a scheduled task in their AI app — from the chat or
 from `/account/data/routines`. Topic packs ship English master templates as raw material;
 `<PUBLIC_URL>/routines` explains the flow and renders them.
 
