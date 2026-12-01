@@ -86,14 +86,8 @@ ${copyBox(t.aiFirstAsk.replace("%URL%", `${base}/ai-setup.md`))}
 <ol>
 <li>${t.step1}</li>
 <li>${t.step2}<br><code class="selectall">${htmlEscape(base)}</code>
-<ul>
-<li>${t.clientClaude}</li>
-<li>${t.clientChatgpt}</li>
-<li>${t.clientGemini}</li>
-<li>${t.clientLechat}</li>
-<li>${t.clientOther}</li>
-</ul>
-<span class="muted">${t.multiAi}</span></li>
+<br>${t.clientsHint}
+<br><span class="muted">${t.multiAi}</span></li>
 <li>${t.step3}</li>
 <li>${t.step4}</li>
 <li>${t.step5}</li>
@@ -242,21 +236,14 @@ const EN = {
     "<strong>Request access.</strong> The first time you sign in with Google (next two steps), your access request goes to the operator of this server — you'll see a confirmation page. Once approved, simply sign in again. Tip: connect Telegram on that page (see below) and the bot messages you the moment you're in.",
   step2:
     "<strong>Connect your AI assistant.</strong> Add this URL as a custom connector (some apps call it an MCP server or a custom app):",
-  clientClaude:
-    "<strong>Claude</strong> (app or claude.ai): Settings → Connectors → <em>Add custom connector</em>.",
-  clientChatgpt:
-    "<strong>ChatGPT</strong> (on the web): turn on developer mode in the settings, then add a custom MCP server or connector with this URL and OAuth sign-in.",
-  clientGemini:
-    "<strong>Gemini</strong> (gemini.google.com, where Google offers it): Settings → Connected apps → <em>Custom apps</em> → add a custom app.",
-  clientLechat: "<strong>Le Chat</strong> (Mistral): Connectors → add a custom MCP connector.",
-  clientOther:
-    "<strong>Other apps</strong> (Cursor, VS Code, Gemini CLI, Codex and more): add a remote MCP server with this URL; they handle the sign-in the same way.",
+  clientsHint:
+    "Where your app offers this (Claude, ChatGPT, Gemini, Le Chat, Cursor, …) changes between versions: check your app's current documentation (search for “connector”, “MCP server” or “custom app”) — or give your AI the sentence above and let it look it up.",
   multiAi:
-    "Menus change between app versions and plans; look for “connector”, “MCP server” or “custom app”. You can connect several assistants at once — they share one coaching record, and your account page lists them under <em>Connected AI apps</em>.",
+    "You can connect several assistants at once — they share one coaching record, and your account page lists them under <em>Connected AI apps</em>.",
   step3:
     "<strong>Sign in with Google</strong> when the browser window opens, and allow the connection.",
   step4:
-    "<strong>Create a project</strong> (a Claude project, a ChatGPT project, a Gemini Gem or whatever your app calls it) named e.g. “Coaching” and paste the instructions below into its instructions field. (Optional, but it makes every conversation start correctly.)",
+    "<strong>Create a project</strong> (or whatever your app calls it: project, Gem, custom instructions) named e.g. “Coaching” and paste the instructions below into its instructions field. (Optional, but it makes every conversation start correctly.)",
   step5:
     "<strong>Start your first conversation</strong> there. The coach will interview you — language, goals, and which topics you want coaching on (training, nutrition, or anything else) — and build your personal coaching knowledge base from it. Just answer; nothing to configure.",
   projectTitle: "Project instructions (copy & paste)",
@@ -279,7 +266,7 @@ const EN = {
     "The connect link only appears when the operator has set up a Telegram bot for this server.",
   codeTitle: "A coding agent on your own computer (optional)",
   codeBody:
-    "Coach from <strong>Claude Code</strong> too: a workspace on your computer where the agent runs real analyses of your data (charts, statistics) while everything it learns stays here. On a computer that is always on, your phone can open sessions there through Remote Control, and your routines can run on a schedule. Claude Code sets it up itself: install it, sign in, connect this server, and tell it the sentence below. Other agents (Codex, Gemini CLI) can connect to this server too; the ready-made workspace setup is written for Claude Code.",
+    "Coach from a coding agent such as <strong>Claude Code</strong> too: a workspace on your computer where the agent runs real analyses of your data (charts, statistics) while everything it learns stays here. On a computer that is always on, your phone can open sessions there through Remote Control, and your routines can run on a schedule. Claude Code sets it up itself: install it, sign in, connect this server, and tell it the sentence below. Other agents can connect to this server too; the ready-made workspace setup is written for Claude Code.",
   codeAsk:
     "Set up my coaching workspace on this computer, using the setup guide from my coaching server.",
   codeNote: "The agent asks before it changes anything outside the workspace folder.",
@@ -333,22 +320,14 @@ const DE: typeof EN = {
     "<strong>Zugang anfragen.</strong> Bei deiner ersten Google-Anmeldung (nächste zwei Schritte) geht deine Zugangsanfrage an den Betreiber dieses Servers — du siehst eine Bestätigungsseite. Nach der Freischaltung meldest du dich einfach erneut an. Tipp: verbinde auf dieser Seite Telegram (siehe unten), dann meldet sich der Bot, sobald du drin bist.",
   step2:
     "<strong>KI-Assistenten verbinden.</strong> Füge diese URL als eigenen Connector hinzu (manche Apps nennen es MCP-Server oder eigene App):",
-  clientClaude:
-    "<strong>Claude</strong> (App oder claude.ai): Einstellungen → Connectors → <em>Eigenen Connector hinzufügen</em>.",
-  clientChatgpt:
-    "<strong>ChatGPT</strong> (im Browser): in den Einstellungen den Entwicklermodus einschalten, dann einen eigenen MCP-Server bzw. Connector mit dieser URL und OAuth-Anmeldung anlegen.",
-  clientGemini:
-    "<strong>Gemini</strong> (gemini.google.com, wo Google es anbietet): Einstellungen → Verbundene Apps → <em>Eigene Apps</em> → eigene App hinzufügen.",
-  clientLechat:
-    "<strong>Le Chat</strong> (Mistral): Connectors → eigenen MCP-Connector hinzufügen.",
-  clientOther:
-    "<strong>Andere Apps</strong> (Cursor, VS Code, Gemini CLI, Codex und mehr): einen Remote-MCP-Server mit dieser URL hinzufügen; die Anmeldung läuft genauso.",
+  clientsHint:
+    "Wo das in deiner App geht (Claude, ChatGPT, Gemini, Le Chat, Cursor …), ändert sich mit jeder Version: schau in die aktuelle Doku deiner App (Stichworte „Connector“, „MCP-Server“, „eigene App“) — oder frag deine KI mit dem Satz oben, sie recherchiert es für dich.",
   multiAi:
-    "Menüs ändern sich zwischen App-Versionen und Tarifen; such nach „Connector“, „MCP-Server“ oder „eigene App“. Du kannst mehrere Assistenten gleichzeitig verbinden — sie teilen sich eine Coaching-Akte, und deine Account-Seite listet sie unter <em>Verbundene KI-Apps</em>.",
+    "Du kannst mehrere Assistenten gleichzeitig verbinden — sie teilen sich eine Coaching-Akte, und deine Account-Seite listet sie unter <em>Verbundene KI-Apps</em>.",
   step3:
     "<strong>Mit Google anmelden</strong>, sobald sich das Browser-Fenster öffnet, und die Verbindung erlauben.",
   step4:
-    "<strong>Projekt anlegen</strong> (ein Claude-Projekt, ein ChatGPT-Projekt, ein Gemini-Gem oder wie deine App es nennt), z. B. „Coaching“, und die Anweisungen unten in das Anweisungsfeld einfügen. (Optional, sorgt aber dafür, dass jede Unterhaltung richtig startet.)",
+    "<strong>Projekt anlegen</strong> (oder wie deine App es nennt: Projekt, Gem, eigene Anweisungen), z. B. „Coaching“, und die Anweisungen unten in das Anweisungsfeld einfügen. (Optional, sorgt aber dafür, dass jede Unterhaltung richtig startet.)",
   step5:
     "<strong>Erste Unterhaltung starten</strong>, dort. Der Coach interviewt dich — Sprache, Ziele und welche Themen du gecoacht haben willst (Training, Ernährung oder etwas ganz anderes) — und baut daraus deine persönliche Coaching-Wissensbasis auf. Einfach antworten; nichts zu konfigurieren.",
   projectTitle: "Projekt-Anweisungen (kopieren & einfügen)",
@@ -371,7 +350,7 @@ const DE: typeof EN = {
     "Der Verbindungslink erscheint nur, wenn der Betreiber einen Telegram-Bot für diesen Server eingerichtet hat.",
   codeTitle: "Ein Coding-Agent auf deinem eigenen Rechner (optional)",
   codeBody:
-    "Coache auch aus <strong>Claude Code</strong>: ein Arbeitsordner auf deinem Rechner, in dem der Agent echte Auswertungen deiner Daten rechnet (Diagramme, Statistik), während alles Gelernte hier gespeichert bleibt. Auf einem Rechner, der immer läuft, öffnet dein Handy dort per Remote Control Sitzungen, und deine Routinen laufen nach Zeitplan. Claude Code richtet das selbst ein: installieren, anmelden, diesen Server verbinden und den Satz unten schreiben. Andere Agenten (Codex, Gemini CLI) können sich ebenfalls mit diesem Server verbinden; die fertige Workspace-Einrichtung ist für Claude Code geschrieben.",
+    "Coache auch mit einem Coding-Agenten wie <strong>Claude Code</strong>: ein Arbeitsordner auf deinem Rechner, in dem der Agent echte Auswertungen deiner Daten rechnet (Diagramme, Statistik), während alles Gelernte hier gespeichert bleibt. Auf einem Rechner, der immer läuft, öffnet dein Handy dort per Remote Control Sitzungen, und deine Routinen laufen nach Zeitplan. Claude Code richtet das selbst ein: installieren, anmelden, diesen Server verbinden und den Satz unten schreiben. Andere Agenten können sich ebenfalls mit diesem Server verbinden; die fertige Workspace-Einrichtung ist für Claude Code geschrieben.",
   codeAsk:
     "Richte meinen Coaching-Workspace auf diesem Rechner ein, nach der Setup-Anleitung meines Coaching-Servers.",
   codeNote: "Der Agent fragt, bevor er etwas außerhalb des Workspace-Ordners ändert.",

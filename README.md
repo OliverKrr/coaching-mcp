@@ -97,9 +97,9 @@ volumes:
   coaching_data:
 ```
 
-Then each user adds `https://coaching.example.com` as a custom connector in their AI app (in
-Claude: Settings → Connectors → Add custom connector; the setup guide at `PUBLIC_URL` lists
-ChatGPT, Gemini, Le Chat and others) and signs in with the identity provider. Admins
+Then each user adds `https://coaching.example.com` as a custom connector (remote MCP server) in
+their AI app, as that app's current documentation describes, and signs in with the identity
+provider. `PUBLIC_URL/ai-setup.md` lets their assistant check the requirements and guide them. Admins
 are in immediately; everyone else lands as a pending request the admin approves (see "Who can
 log in"). A user's database is created on first successful login, seeded from the built-in
 template (below).
@@ -209,9 +209,11 @@ MCP clients negotiate: dynamic client registration (RFC 7591, with `client_name`
 display), **client ID metadata documents** (an https `client_id` serving the client's redirect
 URIs and name, fetched through the same SSRF guard as gateways and cached for an hour), PKCE
 with S256, protected-resource metadata (RFC 9728) and the `iss` parameter on every
-authorization response (RFC 9207). Claude, ChatGPT's developer mode, Gemini's custom apps,
-Le Chat's MCP connectors and developer tools such as Cursor, VS Code or Gemini CLI connect
-through that same flow.
+authorization response (RFC 9207). Any app that adds remote MCP servers with OAuth connects
+through that flow: chat apps such as Claude, ChatGPT, Gemini or Le Chat and developer tools such
+as Cursor or VS Code. Where an app hides the option (a plan, a developer mode, an admin) is the
+app's business and changes often, so this README and the setup pages point to the app's own
+documentation instead of naming menus.
 
 Before connecting, a person can hand their assistant `PUBLIC_URL/ai-setup.md`: a Markdown
 guide written for AI assistants (requirements, live server facts such as the sign-in provider,

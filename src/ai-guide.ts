@@ -14,8 +14,6 @@ import { REPO_URL, VERSION } from "./version.js";
  * has switched off. Public page: configuration only, never identities.
  */
 
-const GUIDE_DATE = "2026-12-01";
-
 function identityProvider(issuer: string | undefined): string {
   if (!issuer) return "the server's identity provider";
   try {
@@ -89,24 +87,27 @@ ${facts.join("\n")}
    - Scheduled tasks that run with this connector attached (for the coaching routines). Without
      them, routines become prompts the person pastes in themselves.
 
-## Notes per app (as of ${GUIDE_DATE}; menus and plan limits change)
+## Finding the setting in your app
 
-- **Claude** (apps and claude.ai): Settings → Connectors → Add custom connector → the URL.
-  Projects, scheduled tasks and code execution are all available, depending on the plan.
-- **ChatGPT** (web): turn on developer mode in the settings, then add a custom MCP server /
-  connector with the URL and OAuth. ChatGPT asks for confirmation before write tools.
-- **Gemini** (gemini.google.com): Settings → Connected apps → Custom apps, where Google offers
-  it (at the time of writing reported as US-only, personal accounts, English).
-- **Le Chat / Mistral:** Connectors → add a custom MCP connector. MCP prompts and resources are
-  not supported there; the tools are.
-- **Microsoft Copilot:** the consumer app has no custom connectors; Copilot Studio (work
-  accounts) can add MCP servers.
-- **Developer tools** (Claude Code, Cursor, VS Code, Codex, Gemini CLI and similar): add a
-  remote HTTP MCP server with the URL; they run the same OAuth flow.
+Apps rename menus and change which plans may add connectors often, so this guide names no menu
+paths. Look up your app's **current official documentation** (search for "custom connector",
+"remote MCP server" or "custom app" together with the app's name) and follow it; if you can browse
+the web, do that now rather than relying on what you remember. What to look for:
+
+- a way to add a **remote** MCP server by **URL**, with **OAuth** sign-in (not only local
+  servers started as a command);
+- whether that needs a particular plan, a developer or beta mode, an administrator, or is limited
+  to some regions or languages;
+- whether the app confirms write actions, and whether it supports MCP prompts and resources (the
+  tools are what matters; prompts and resources are optional here).
+
+Chat apps such as Claude, ChatGPT, Gemini or Le Chat and developer tools such as Claude Code,
+Cursor, VS Code or Codex have all offered this in some form; check what your version offers today.
+If the documentation and what you see disagree, tell the person and go by what the app shows.
 
 ## Setup, step by step
 
-1. Add the MCP server URL in the app (see above).
+1. Add the MCP server URL in the app, as its current documentation describes.
 2. The app opens a browser window: sign in with ${idp} and allow the connection.
 3. ${open ? "New people: the first sign-in sends an access request to the operator. After approval, connect again." : "If the sign-in says access was not granted, the operator has to add the address first."}
 4. Optional but recommended: create a project (or Gem, or whatever the app calls it) named

@@ -1330,7 +1330,9 @@ describe("setup guide for AI assistants", () => {
     expect(md).toContain("# Coaching MCP server: setup guide for AI assistants");
     expect(md).toContain(`**MCP server URL:** \`${base}\``);
     expect(md).toContain("PKCE (S256)");
-    expect(md).toContain("per-person integrations (Hevy, Intervals.icu, Garmin Connect, other MCP servers) are enabled");
+    expect(md).toContain(
+      "per-person integrations (Hevy, Intervals.icu, Garmin Connect, other MCP servers) are enabled",
+    );
     expect(md).toContain("**Access:** invitation only"); // this suite runs with REGISTRATION=closed
     expect(md).toContain("ChatGPT");
     expect(md).toContain("start_session"); // the project instructions are embedded
@@ -1338,6 +1340,10 @@ describe("setup guide for AI assistants", () => {
     expect(md).toContain("ask the person who gave you this server's address");
     expect(md).not.toContain(ALICE);
     expect(md).not.toContain(BOB);
+    // Menus and plan limits change too often to pin: the guide sends the assistant to the app's
+    // current documentation instead of naming menu paths.
+    expect(md).toContain("current official documentation");
+    expect(md).not.toMatch(/Settings →|→ Add/);
   });
 
   it("names the operator contact when one is configured", async () => {
@@ -1363,6 +1369,8 @@ describe("setup guide for AI assistants", () => {
     const de = await (await fetch(`${base}/?lang=de`)).text();
     expect(de).toContain("Frag zuerst deine KI");
     expect(de).toContain(`Lies ${base}/ai-setup.md`);
+    expect(en).toContain("check your app's current documentation");
+    expect(en).not.toMatch(/Settings →/);
   });
 });
 
