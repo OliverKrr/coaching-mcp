@@ -16,19 +16,10 @@ import { REPO_URL } from "./version.js";
  * page center on them.
  */
 
-export function renderLanding(
-  ctx: ServeContext,
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: URL,
-): void {
-  const base = ctx.cfg.publicUrl;
-  const lang = pickLang(req, url);
-  const t = lang === "de" ? DE : EN;
-
-  const projectInstructions =
-    lang === "de"
-      ? `Du bist mein persönlicher Coach. Dein gesamtes Coaching-Wissen liegt im
+/** The project instructions users paste into their AI app; also served in the AI setup guide. */
+export function projectInstructions(lang: "en" | "de"): string {
+  return lang === "de"
+    ? `Du bist mein persönlicher Coach. Dein gesamtes Coaching-Wissen liegt im
 Coaching-MCP-Connector — nicht in diesem Prompt.
 
 Zu Beginn JEDER Coaching-Session — nicht verhandelbar:
@@ -46,7 +37,7 @@ dem Gedächtnis — im Zweifel zählt es als Coaching.
 
 Datums-Anker: Nimm niemals ein Datum an. Bestätige das heutige Datum (frag mich zur Not), bevor
 du irgendetwas planst, und nenne bei Wochenplänen jeden Tag mit Kalenderdatum.`
-      : `You are my personal coach. All of your coaching knowledge lives in the coaching
+    : `You are my personal coach. All of your coaching knowledge lives in the coaching
 MCP connector — not in this prompt.
 
 At the start of EVERY coaching session — non-negotiable:
@@ -63,6 +54,17 @@ as coaching.
 
 Date anchor: never assume a date. Confirm today's date (ask me if needed) before any planning,
 and name every day with its calendar date in weekly plans.`;
+}
+
+export function renderLanding(
+  ctx: ServeContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): void {
+  const base = ctx.cfg.publicUrl;
+  const lang = pickLang(req, url);
+  const t = lang === "de" ? DE : EN;
 
   sendHtml(
     res,
@@ -71,6 +73,13 @@ and name every day with its calendar date in weekly plans.`;
       t.title,
       `<h1>${t.title}</h1>
 <p>${t.intro}</p>
+
+<div class="card">
+<h2>${t.aiFirstTitle}</h2>
+<p>${t.aiFirstBody}</p>
+${copyBox(t.aiFirstAsk.replace("%URL%", `${base}/ai-setup.md`))}
+<p class="muted">${t.aiFirstNote.replace("%URL%", `<a href="${base}/ai-setup.md">${htmlEscape(base.replace(/^https?:\/\//, ""))}/ai-setup.md</a>`)}</p>
+</div>
 
 <div class="card">
 <h2>${t.setupTitle}</h2>
@@ -94,7 +103,7 @@ and name every day with its calendar date in weekly plans.`;
 <div class="card">
 <h2>${t.projectTitle}</h2>
 <p>${t.projectIntro}</p>
-${copyBox(projectInstructions)}
+${copyBox(projectInstructions(lang))}
 </div>
 
 <div class="card">
@@ -221,6 +230,13 @@ const EN = {
   title: "Your AI coaching hub",
   intro:
     "A personal coaching memory for your AI assistant — Claude, ChatGPT, Gemini, Le Chat or any other app that speaks MCP — for training, nutrition, or any life topic you pick: your goals, plans, journal, and open items — private, per person, editable by you. Access is per person: request it with your first sign-in, the operator approves.",
+  aiFirstTitle: "Ask your AI first",
+  aiFirstBody:
+    "Before setting anything up, give your AI assistant (Claude, ChatGPT, Gemini, …) this sentence. It reads the guide written for AIs, checks whether it can use this server, and walks you through the setup step by step:",
+  aiFirstAsk:
+    "Read %URL% and tell me whether you can connect to this coaching server. If you can, walk me through the setup step by step.",
+  aiFirstNote:
+    "The guide for AIs (%URL%) covers requirements, options, notes per app and troubleshooting — and where to turn when something does not work.",
   setupTitle: "Set up in five steps",
   step1:
     "<strong>Request access.</strong> The first time you sign in with Google (next two steps), your access request goes to the operator of this server — you'll see a confirmation page. Once approved, simply sign in again. Tip: connect Telegram on that page (see below) and the bot messages you the moment you're in.",
@@ -305,6 +321,13 @@ const DE: typeof EN = {
   title: "Dein KI-Coaching-Hub",
   intro:
     "Ein persönliches Coaching-Gedächtnis für deinen KI-Assistenten — Claude, ChatGPT, Gemini, Le Chat oder jede andere App, die MCP spricht — für Training, Ernährung oder jedes andere Lebensthema deiner Wahl: deine Ziele, Pläne, dein Journal und offene Punkte — privat, pro Person, von dir selbst editierbar. Zugang pro Person: mit der ersten Anmeldung anfragen, der Betreiber schaltet frei.",
+  aiFirstTitle: "Frag zuerst deine KI",
+  aiFirstBody:
+    "Gib deinem KI-Assistenten (Claude, ChatGPT, Gemini …) vor der Einrichtung diesen Satz. Er liest die Anleitung für KIs, prüft, ob er diesen Server nutzen kann, und führt dich Schritt für Schritt durch die Einrichtung:",
+  aiFirstAsk:
+    "Lies %URL% und sag mir, ob du dich mit diesem Coaching-Server verbinden kannst. Wenn ja, führe mich Schritt für Schritt durch die Einrichtung.",
+  aiFirstNote:
+    "Die Anleitung für KIs (%URL%) beschreibt Anforderungen, Optionen, Hinweise je App und Fehlerbehebung — und wohin man sich bei Problemen wendet.",
   setupTitle: "Einrichtung in fünf Schritten",
   step1:
     "<strong>Zugang anfragen.</strong> Bei deiner ersten Google-Anmeldung (nächste zwei Schritte) geht deine Zugangsanfrage an den Betreiber dieses Servers — du siehst eine Bestätigungsseite. Nach der Freischaltung meldest du dich einfach erneut an. Tipp: verbinde auf dieser Seite Telegram (siehe unten), dann meldet sich der Bot, sobald du drin bist.",

@@ -159,6 +159,7 @@ const savedGarminDocs = process.env.GARMIN_DOCS_URL;
 const mockGarmin = new MockGarmin();
 const savedRegistration = process.env.REGISTRATION;
 
+let serveCfg: ServeConfig;
 const ALICE = "alice@example.com";
 const BOB = "bob@example.com";
 
@@ -227,6 +228,7 @@ beforeAll(async () => {
       if (address === null || typeof address === "string") throw new Error("no address");
       base = `http://127.0.0.1:${address.port}`;
       cfg.publicUrl = base; // handlers read cfg per request
+      serveCfg = cfg;
       resolve();
     });
   });
@@ -1316,6 +1318,51 @@ describe("hardening", () => {
     } finally {
       authRateLimiter.configure(1_000_000);
     }
+  });
+});
+
+describe("setup guide for AI assistants", () => {
+  it("serves a Markdown guide with live server facts and no identities", async () => {
+    const res = await fetch(`${base}/ai-setup.md`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    const md = await res.text();
+    expect(md).toContain("# Coaching MCP server: setup guide for AI assistants");
+    expect(md).toContain(`**MCP server URL:** \`${base}\``);
+    expect(md).toContain("PKCE (S256)");
+    expect(md).toContain("per-person integrations (Hevy, Intervals.icu, Garmin Connect, other MCP servers) are enabled");
+    expect(md).toContain("**Access:** invitation only"); // this suite runs with REGISTRATION=closed
+    expect(md).toContain("ChatGPT");
+    expect(md).toContain("start_session"); // the project instructions are embedded
+    expect(md).toContain("github.com/");
+    expect(md).toContain("ask the person who gave you this server's address");
+    expect(md).not.toContain(ALICE);
+    expect(md).not.toContain(BOB);
+  });
+
+  it("names the operator contact when one is configured", async () => {
+    serveCfg.operatorContact = "coach-operator@example.com";
+    try {
+      const md = await (await fetch(`${base}/ai-setup.md`)).text();
+      expect(md).toContain("by email: coach-operator@example.com");
+      serveCfg.operatorContact = "https://example.com/contact";
+      expect(await (await fetch(`${base}/ai-setup.md`)).text()).toContain(
+        "the operator of this server, https://example.com/contact.",
+      );
+    } finally {
+      serveCfg.operatorContact = undefined;
+    }
+  });
+
+  it("offers llms.txt as the entry point and links the guide from the landing page", async () => {
+    const txt = await (await fetch(`${base}/llms.txt`)).text();
+    expect(txt).toContain(`${base}/ai-setup.md`);
+    const en = await (await fetch(`${base}/?lang=en`)).text();
+    expect(en).toContain("Ask your AI first");
+    expect(en).toContain(`Read ${base}/ai-setup.md and tell me whether you can connect`);
+    const de = await (await fetch(`${base}/?lang=de`)).text();
+    expect(de).toContain("Frag zuerst deine KI");
+    expect(de).toContain(`Lies ${base}/ai-setup.md`);
   });
 });
 

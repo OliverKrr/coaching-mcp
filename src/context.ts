@@ -28,6 +28,10 @@ export type ServeConfig = {
   apps: ProtectedApp[];
   /** Default per-user storage quota in MB (users.quota_mb overrides). */
   quotaDefaultMb: number;
+  /** Public contact for setup questions (an email or URL), shown in the AI setup guide. */
+  operatorContact?: string;
+  /** OIDC issuer URL, for naming the sign-in provider on public pages. */
+  oidcIssuer?: string;
 };
 
 export type ServeContext = {

@@ -213,6 +213,12 @@ authorization response (RFC 9207). Claude, ChatGPT's developer mode, Gemini's cu
 Le Chat's MCP connectors and developer tools such as Cursor, VS Code or Gemini CLI connect
 through that same flow.
 
+Before connecting, a person can hand their assistant `PUBLIC_URL/ai-setup.md`: a Markdown
+guide written for AI assistants (requirements, live server facts such as the sign-in provider,
+access mode and enabled features, notes per app, setup steps, troubleshooting, and where to get
+help: `OPERATOR_CONTACT` if set, and this repository's issues). `PUBLIC_URL/llms.txt` points to
+it, and the setup page offers the sentence to paste into the assistant.
+
 Each app registers as its own client with its own tokens, so one user can coach from several
 assistants at the same time on one record. The account page lists them under **Connected AI
 apps** (name, connected since, last used) with a per-app disconnect, which revokes that app's
@@ -406,6 +412,7 @@ guide always matches the server version that serves it.
 | `TELEGRAM_ADMIN_CHAT_ID`      | —                             | Operator's chat id — the only chat allowed to drive membership actions                                    |
 | `NOTIFY_URL`                  | —                             | Send-only webhook: plain-text POST per signup/quota request                                               |
 | `QUOTA_DEFAULT_MB`            | `50`                          | Default per-user storage quota (admins can override per user)                                             |
+| `OPERATOR_CONTACT`            | —                             | Public email or URL for setup questions, shown in `/ai-setup.md`                                          |
 | `DATA_DIR`                    | `/data`                       | auth.db + per-user DBs (persistent volume)                                                                |
 | `SEED_DIR`                    | `/seed`                       | Seed template for new users                                                                               |
 | `PORT`                        | `8000`                        | HTTP listen port                                                                                          |

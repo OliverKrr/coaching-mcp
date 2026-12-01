@@ -23,6 +23,7 @@ import {
 import type { ServeConfig, ServeContext } from "./context.js";
 import { sendJson } from "./http-util.js";
 import { langCookieHeader } from "./web/i18n.js";
+import { sendAiGuide } from "./ai-guide.js";
 import { renderLanding, renderRoutines } from "./landing.js";
 import { McpSessionManager } from "./mcp-http.js";
 import { TenantManager } from "./tenancy.js";
@@ -137,6 +138,8 @@ export function loadServeConfig(env: NodeJS.ProcessEnv = process.env): ServeConf
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
     apps: parseProtectedApps(env),
     quotaDefaultMb: Number(env.QUOTA_DEFAULT_MB ?? 50),
+    operatorContact: env.OPERATOR_CONTACT?.trim() || undefined,
+    oidcIssuer: env.OIDC_ISSUER ?? "https://accounts.google.com",
   };
 }
 
@@ -144,7 +147,8 @@ export function createContext(
   cfg: ServeConfig,
   env: NodeJS.ProcessEnv = process.env,
 ): { ctx: ServeContext; mcpSessions: McpSessionManager } {
-  const oidcIssuer = env.OIDC_ISSUER ?? "https://accounts.google.com";
+  const oidcIssuer = env.OIDC_ISSUER ?? cfg.oidcIssuer ?? "https://accounts.google.com";
+  cfg.oidcIssuer ??= oidcIssuer;
   const oidcClientId = env.OIDC_CLIENT_ID;
   const oidcClientSecret = env.OIDC_CLIENT_SECRET;
   if (!oidcClientId || !oidcClientSecret) {
@@ -290,6 +294,10 @@ async function route(
   }
   if (path === "/" && method === "GET") {
     renderLanding(ctx, req, res, url);
+    return;
+  }
+  if ((path === "/ai-setup.md" || path === "/llms.txt") && method === "GET") {
+    sendAiGuide(ctx, res, path === "/llms.txt" ? "index" : "guide");
     return;
   }
   if (path === "/routines" && method === "GET") {
