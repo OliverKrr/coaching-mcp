@@ -372,6 +372,13 @@ shouting past `HEAP_WARN_PCT`), plus one line per request slower than `SLOW_REQU
 streams excluded, they are long-lived by design). Counts that never fall back to zero while nobody
 is connected, or a heap share that only climbs, name a leak from the log alone.
 
+`/health/stream` is the streaming counterpart: three server-sent events a second apart, no data,
+rate-limited per IP and capped at `STREAM_PROBE_MAX_CONCURRENT` open probes overall, so it cannot
+tie up more connections than a handful even from many addresses. Every Streamable HTTP reply is SSE, so a proxy, CDN or tunnel that buffers
+responses breaks all tool calls while `/health` and the OAuth metadata still look fine. An operator's
+smoke test reads the probe through the public URL and checks that the events arrive spaced out,
+without needing a login.
+
 ### `/health` returns 503 on sustained heap pressure, judged on the post-GC floor
 
 An orchestrator can only recycle a wedged-but-alive process if the process says it is unwell;

@@ -34,6 +34,7 @@ import {
   heapFloorPct,
   resetHeapWatch,
   sampleHeapPct,
+  STREAM_PROBE_MAX_CONCURRENT,
 } from "../src/serve.js";
 import { listen, MockIssuer, type MockIdentity } from "./helpers/mock-oidc.js";
 import {
@@ -609,6 +610,47 @@ describe("MCP session lifecycle", () => {
     expect(sessions.stats()).toMatchObject({ sessions: 12, users: 1 });
     for (const client of clients) await client.close().catch(() => {});
     await sessions.sweepIdle(Date.now() + SESSION_IDLE_TIMEOUT_MS + 1);
+  });
+
+  it("streams /health/stream events one by one, not all at the end", async () => {
+    const started = Date.now();
+    const res = await fetch(`${base}/health/stream`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    const arrivals: number[] = [];
+    let text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      text += chunk;
+      for (const _ of chunk.matchAll(/event: tick/g)) arrivals.push(Date.now() - started);
+    }
+    expect(text.match(/data: \d+/g)).toEqual(["data: 1", "data: 2", "data: 3"]);
+    expect(arrivals).toHaveLength(3);
+    // the first event must not wait for the last one
+    expect(arrivals[2]! - arrivals[0]!).toBeGreaterThanOrEqual(1500);
+  });
+
+  it("caps open /health/stream probes globally", async () => {
+    const open = Array.from({ length: STREAM_PROBE_MAX_CONCURRENT }, () =>
+      fetch(`${base}/health/stream`, {
+        headers: { "cf-connecting-ip": `198.51.100.${Math.random()}` },
+      }),
+    );
+    const first = await Promise.all(open);
+    const extra = await fetch(`${base}/health/stream`, {
+      headers: { "cf-connecting-ip": "203.0.113.9" },
+    });
+    expect(extra.status).toBe(429);
+    await Promise.all(first.map((r) => r.text()));
+    const after = await fetch(`${base}/health/stream`, {
+      headers: { "cf-connecting-ip": "203.0.113.9" },
+    });
+    expect(after.status).toBe(200);
+    await after.text();
   });
 
   it("serves non-identifying runtime counters on /health", async () => {

@@ -9,7 +9,7 @@ import { openAuthDatabase } from "./auth/db.js";
 import { createOidcProvider } from "./auth/oidc.js";
 import { parseSecretsKey } from "./auth/secrets.js";
 import { NotifyService } from "./notify.js";
-import { authRateLimiter } from "./ratelimit.js";
+import { authRateLimiter, RateLimiter } from "./ratelimit.js";
 import { TelegramBot } from "./telegram.js";
 import { handleTelegramWebhook } from "./telegram-webhook.js";
 import {
@@ -198,6 +198,48 @@ export function buildHttpServer(ctx: ServeContext, mcpSessions: McpSessionManage
   });
 }
 
+/**
+ * Streaming probe: `GET /health/stream` sends STREAM_PROBE_EVENTS server-sent
+ * events STREAM_PROBE_INTERVAL_MS apart, then closes. MCP's Streamable HTTP
+ * replies are SSE, so a proxy, CDN or tunnel that buffers responses breaks
+ * every tool call; this shows it without a login, carrying no data at all.
+ * A client that sees the events arrive spaced out knows the path streams; one
+ * that gets them all at the end knows something in between buffers.
+ */
+export const STREAM_PROBE_EVENTS = 3;
+export const STREAM_PROBE_INTERVAL_MS = 1000;
+export const STREAM_PROBE_MAX_CONCURRENT = 4;
+const streamProbeLimiter = new RateLimiter(10, 60_000);
+let streamProbesOpen = 0;
+
+async function streamProbe(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  // Public and long-lived: a per-IP window plus a global cap on open probes, so
+  // many addresses at once cannot tie up connections either.
+  if (streamProbesOpen >= STREAM_PROBE_MAX_CONCURRENT || !streamProbeLimiter.allow(req)) {
+    sendJson(res, 429, { error: "rate_limited" });
+    return;
+  }
+  streamProbesOpen++;
+  try {
+    await writeStreamProbe(res);
+  } finally {
+    streamProbesOpen--;
+  }
+}
+
+async function writeStreamProbe(res: ServerResponse): Promise<void> {
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-store",
+    "x-accel-buffering": "no",
+  });
+  for (let i = 1; i <= STREAM_PROBE_EVENTS && !res.destroyed; i++) {
+    res.write(`event: tick\ndata: ${i}\n\n`);
+    if (i < STREAM_PROBE_EVENTS) await new Promise((r) => setTimeout(r, STREAM_PROBE_INTERVAL_MS));
+  }
+  res.end();
+}
+
 async function route(
   ctx: ServeContext,
   mcpSessions: McpSessionManager,
@@ -276,6 +318,10 @@ async function route(
   if (await handleAccountRoute(ctx, mcpSessions, req, res, url)) return;
   if (await handleAdminRoute(ctx, mcpSessions, req, res, url)) return;
 
+  if (path === "/health/stream" && method === "GET") {
+    await streamProbe(req, res);
+    return;
+  }
   if (path === "/health" && method === "GET") {
     const stats = runtimeStats(mcpSessions);
     sampleHeapPct(stats.heap_pct);
