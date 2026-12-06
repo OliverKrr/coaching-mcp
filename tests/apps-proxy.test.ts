@@ -5,9 +5,11 @@
 // second time: /apps/x/apps/x/… breaks every link and redirect on the page.
 import { describe, expect, it } from "vitest";
 import {
+  crossSiteWrite,
   isUnderPrefix,
   parseProtectedApps,
   rewriteHtmlPrefix,
+  stripOwnCookies,
   upstreamRequest,
   withPrefix,
 } from "../src/apps-proxy.js";
@@ -156,5 +158,37 @@ describe("upstreamRequest", () => {
   it("replaces a client-sent copy of the app header", () => {
     const { headers } = upstreamRequest(app, "/apps/d", "/", { "x-proxy-secret": "forged" });
     expect(headers["x-proxy-secret"]).toBe("real");
+  });
+
+  it("forwards the app's cookies but never this server's own", () => {
+    const { headers } = upstreamRequest(app, "/apps/d", "/", {
+      cookie: "account_session=secret; dash_sid=abc; lang=de",
+    });
+    expect(headers.cookie).toBe("dash_sid=abc");
+    const none = upstreamRequest(app, "/apps/d", "/", { cookie: "account_session=secret" });
+    expect(none.headers.cookie).toBeUndefined();
+  });
+});
+
+describe("stripOwnCookies", () => {
+  it("keeps other cookies, including ones whose name merely contains an own name", () => {
+    expect(stripOwnCookies("my_account_session=1; account_session=2")).toBe("my_account_session=1");
+    expect(stripOwnCookies(" lang = de ;x=1")).toBe("x=1");
+    expect(stripOwnCookies(undefined)).toBeUndefined();
+    expect(stripOwnCookies("flag")).toBe("flag");
+  });
+});
+
+describe("crossSiteWrite", () => {
+  it("refuses a browser write from any other origin, sibling subdomains included", () => {
+    expect(crossSiteWrite("POST", "same-site")).toBe(true);
+    expect(crossSiteWrite("DELETE", "cross-site")).toBe(true);
+    expect(crossSiteWrite("POST", "none")).toBe(true);
+  });
+
+  it("allows same-origin writes, reads from anywhere, and clients without the header", () => {
+    expect(crossSiteWrite("POST", "same-origin")).toBe(false);
+    expect(crossSiteWrite("GET", "cross-site")).toBe(false);
+    expect(crossSiteWrite("POST", undefined)).toBe(false);
   });
 });

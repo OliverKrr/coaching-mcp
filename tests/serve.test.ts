@@ -128,6 +128,11 @@ const mockApp = createServer((req, res) => {
     res.end();
     return;
   }
+  if (url.pathname === "/cookies") {
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end(req.headers.cookie ?? "");
+    return;
+  }
   if (url.pathname === "/echo" && req.method === "POST") {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -2092,6 +2097,30 @@ describe("protected app proxy", () => {
       body: "x",
     });
     expect(echo.status).toBe(200);
+  });
+
+  it("refuses a write from another origin before it reaches the app", async () => {
+    const cookie = await accountLogin(ALICE);
+    const res = await fetch(`${base}/apps/testapp/echo`, {
+      method: "POST",
+      headers: { cookie, "content-type": "text/plain", "sec-fetch-site": "same-site" },
+      body: "forged",
+    });
+    expect(res.status).toBe(403);
+    const ok = await fetch(`${base}/apps/testapp/echo`, {
+      method: "POST",
+      headers: { cookie, "content-type": "text/plain", "sec-fetch-site": "same-origin" },
+      body: "mine",
+    });
+    expect(await ok.text()).toBe("mine");
+  });
+
+  it("does not hand the account session to the app", async () => {
+    const cookie = await accountLogin(ALICE);
+    const res = await fetch(`${base}/apps/testapp/cookies`, {
+      headers: { cookie: `${cookie}; dash_sid=abc` },
+    });
+    expect(await res.text()).toBe("dash_sid=abc");
   });
 
   it("404s for unknown apps", async () => {

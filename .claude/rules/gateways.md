@@ -22,7 +22,9 @@ paths:
 - `instrumentToolCalls` wraps `tools/call` after `attachGatewayTools`, so gateway calls are
   counted too. It records counts only; arguments and results never reach the operator.
 - App proxy: access needs the user's email on `PROTECTED_APP_<NAME>_EMAILS`, a login alone is not
-  enough. Route prefixing through `withPrefix`/`rewriteHtmlPrefix`, which skip URLs already under
-  the prefix; concatenating double-prefixes apps that honour `X-Forwarded-Prefix`.
+  enough. Never forward this server's own cookies (`stripOwnCookies`) and keep the
+  `crossSiteWrite` refusal in front of the app: proxied apps have no CSRF defence of their own.
+  Route prefixing through `withPrefix`/`rewriteHtmlPrefix`, which skip URLs already under the
+  prefix; concatenating double-prefixes apps that honour `X-Forwarded-Prefix`.
 
 Full rationale: `docs/design-decisions.md`, section "Gateways and the app proxy".

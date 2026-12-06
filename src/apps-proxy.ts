@@ -26,6 +26,42 @@ import { page } from "./web/layout.js";
  * passed through.
  */
 
+/**
+ * This server's own cookies (the account session, src/account.ts, and the language choice,
+ * src/web/i18n.ts). They never reach a proxied app, which has no use for them and must not be
+ * able to replay the login, and an app may not set them either.
+ */
+const OWN_COOKIES = new Set(["account_session", "lang"]);
+
+/** The Cookie header without this server's own cookies; undefined when nothing is left. */
+export function stripOwnCookies(cookie: string | string[] | undefined): string | undefined {
+  if (cookie === undefined) return undefined;
+  const kept = (Array.isArray(cookie) ? cookie.join("; ") : cookie)
+    .split(";")
+    .map((c) => c.trim())
+    .filter((c) => c && !OWN_COOKIES.has((c.split("=", 1)[0] as string).trim()));
+  return kept.length ? kept.join("; ") : undefined;
+}
+
+function setsOwnCookie(setCookie: string): boolean {
+  const eq = setCookie.indexOf("=");
+  return eq > 0 && OWN_COOKIES.has(setCookie.slice(0, eq).trim());
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Whether a request may change state through the proxy. The proxy turns the session cookie
+ * into the app's trusted header, and a proxied app may have no CSRF defence of its own, while
+ * SameSite=Lax still sends that cookie on a POST from a sibling subdomain. A browser marks
+ * every request with Sec-Fetch-Site, so a write is refused unless it came from this origin; a
+ * client that sends no such header (not a browser) is not a CSRF vector.
+ */
+export function crossSiteWrite(method: string | undefined, secFetchSite: unknown): boolean {
+  if (SAFE_METHODS.has((method ?? "GET").toUpperCase())) return false;
+  return typeof secFetchSite === "string" && secFetchSite !== "same-origin";
+}
+
 const HOP_BY_HOP = new Set([
   "connection",
   "keep-alive",
@@ -127,6 +163,11 @@ export function upstreamRequest(
   for (const [k, v] of Object.entries(reqHeaders)) {
     if (v === undefined || HOP_BY_HOP.has(k) || k === "host" || k === "content-length") continue;
     if (app.header && k === app.header.name) continue;
+    if (k === "cookie") {
+      const kept = stripOwnCookies(v);
+      if (kept) headers.cookie = kept;
+      continue;
+    }
     headers[k] = v;
   }
   headers.host = target.host;
@@ -176,6 +217,17 @@ export function handleAppRoute(
     );
     return true;
   }
+  if (crossSiteWrite(req.method, req.headers["sec-fetch-site"])) {
+    sendHtml(
+      res,
+      403,
+      page(
+        "Not allowed",
+        "<h1>Not allowed</h1><p>This change has to be made from the tool's own page.</p>",
+      ),
+    );
+    return true;
+  }
 
   const prefix = `${ctx.cfg.publicUrl}/apps/${app.name}`;
   const prefixPath = new URL(prefix).pathname; // path part only, for cookies/Location
@@ -214,9 +266,9 @@ function proxy(
       if (location?.startsWith("/")) outHeaders.location = withPrefix(prefixPath, location);
       const setCookie = upstreamRes.headers["set-cookie"];
       if (setCookie) {
-        outHeaders["set-cookie"] = setCookie.map((c) =>
-          c.replace(/;(\s*)Path=\//i, `;$1Path=${prefixPath}/`),
-        );
+        outHeaders["set-cookie"] = setCookie
+          .filter((c) => !setsOwnCookie(c))
+          .map((c) => c.replace(/;(\s*)Path=\//i, `;$1Path=${prefixPath}/`));
       }
 
       const contentType = upstreamRes.headers["content-type"] ?? "";

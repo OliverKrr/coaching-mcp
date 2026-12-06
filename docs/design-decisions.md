@@ -441,6 +441,18 @@ must call `sendToolListChanged()`; without that notification the client keeps se
 A login alone never exposes a protected app; the user's email must be on that app's own list
 (`PROTECTED_APP_<NAME>_EMAILS`).
 
+### The app proxy keeps its own cookies and refuses cross-site writes
+
+The proxy turns this server's session cookie into the app's trusted header, so the app inherits
+the login without its defences. Two rules follow. This server's own cookies (`account_session`,
+`lang`) are stripped from what it forwards and from what an app may set, so an app never holds a
+replayable login. And a state-changing request whose `Sec-Fetch-Site` is anything but
+`same-origin` is refused before it reaches the app: `SameSite=Lax` still sends the cookie on a POST
+from a sibling subdomain, and a small internal tool usually has no CSRF token of its own. A client
+that sends no `Sec-Fetch-Site` is not a browser and so not a CSRF vector, and passes. Apps are
+still served on this server's origin, so an XSS in one can reach `/account` and `/admin`; only put
+apps behind it whose pages you would trust there.
+
 ### App proxy prefix rewriting stays idempotent
 
 The proxy moves root-absolute URLs in HTML bodies and `Location` headers onto `/apps/<name>` for
