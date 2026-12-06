@@ -507,6 +507,25 @@ export function listUserClients(db: Database.Database, userId: string): Connecte
   }));
 }
 
+/**
+ * Whether the user already holds a live token for this client: they approved it on the consent
+ * page before, so a re-authorization (an expired refresh chain, a reconnect) needs no new prompt.
+ * A client id the user never approved can hold no token of theirs.
+ */
+export function hasLiveClientToken(
+  db: Database.Database,
+  userId: string,
+  clientId: string,
+): boolean {
+  return (
+    db
+      .prepare(
+        "SELECT 1 FROM tokens WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL AND expires_at >= ? LIMIT 1",
+      )
+      .get(userId, clientId, now()) !== undefined
+  );
+}
+
 /** Disconnect one AI app: revoke its tokens for this user; other apps keep working. */
 export function revokeUserClient(db: Database.Database, userId: string, clientId: string): number {
   return db

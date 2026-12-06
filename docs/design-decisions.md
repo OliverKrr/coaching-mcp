@@ -235,6 +235,27 @@ This server never sees passwords. It verifies the id_token (issuer, audience, no
 via JWKS through `openid-client`) and applies the membership check. The OAuth endpoint set
 (metadata + DCR + authorize + token, PKCE S256 only) matches what MCP connector clients negotiate.
 
+### A new app is asked about before it gets a code
+
+Registration is open (DCR, metadata documents), and the server sits in front of one IdP client, so
+the IdP's own consent screen names this server, never the app asking. Without a step of its own,
+anyone could register a client with their own redirect URI and send a signed-in user an
+`/authorize` link: the user sees a normal sign-in, and the code (and with it their coaching data,
+stored keys and connected services) goes to the attacker. The MCP authorization spec's security
+best practices require per-client consent for exactly this setup.
+
+So after the IdP login the callback shows a consent page instead of redirecting, unless the user
+already holds a live token for that client id, which only an earlier Allow can have produced (a
+client id names one registration, and its redirect URIs are fixed). The page leads with the
+redirect destination, the one fact a client cannot choose, since its name is its own claim. Its
+single-use ticket lives in `pending_auth` and is only ever rendered to the browser that just
+signed in, so it doubles as the CSRF token, and `frame-ancestors 'none'` rules out clickjacking.
+Chrome applies `form-action` to the redirect after a form POST, so that page alone widens it to
+the redirect's origin (`sendHtml`'s `formAction`). Registration and metadata documents refuse
+redirect URIs that name no app: plain http other than loopback, fragments, and schemes such as
+`javascript:` or `data:` (`src/auth/redirect-uri.ts`); RFC 8252 private-use schemes stay allowed
+for native clients.
+
 ### Membership lives in auth.db, env lists are bootstrap
 
 `users.status` (active/pending/rejected/disabled) is the source of truth. `ADMIN_EMAILS` and the

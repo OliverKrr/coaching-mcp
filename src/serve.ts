@@ -14,6 +14,7 @@ import { TelegramBot } from "./telegram.js";
 import { handleTelegramWebhook } from "./telegram-webhook.js";
 import {
   handleAuthorize,
+  handleConsent,
   handleOidcCallback,
   handleRegister,
   handleToken,
@@ -268,7 +269,9 @@ async function route(
   }
 
   // Auth endpoints get a per-IP rate limit (defense in depth behind the proxy/CDN).
-  if (["/authorize", "/token", "/register", "/oidc/callback"].includes(path)) {
+  if (
+    ["/authorize", "/authorize/consent", "/token", "/register", "/oidc/callback"].includes(path)
+  ) {
     if (!authRateLimiter.allow(req)) {
       sendJson(res, 429, { error: "rate_limited" });
       return;
@@ -296,6 +299,10 @@ async function route(
   }
   if (path === "/authorize" && method === "GET") {
     await handleAuthorize(ctx, url, res);
+    return;
+  }
+  if (path === "/authorize/consent" && method === "POST") {
+    await handleConsent(ctx, req, res);
     return;
   }
   if (path === "/oidc/callback" && method === "GET") {

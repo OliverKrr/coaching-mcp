@@ -280,8 +280,30 @@ async function registerClient(): Promise<string> {
   return ((await res.json()) as { client_id: string }).client_id;
 }
 
-/** Drive the full authorize → IdP → callback redirect chain for `identity`. */
-async function runAuthorizeFlow(identity: MockIdentity, authorizeUrl: string): Promise<Response> {
+/** The consent form's ticket, when `html` is the consent page. */
+function consentTicket(html: string): string | undefined {
+  if (!html.includes("/authorize/consent")) return undefined;
+  return /name="ticket" value="([^"]+)"/.exec(html)?.[1];
+}
+
+async function answerConsent(ticket: string, decision: "allow" | "deny"): Promise<Response> {
+  return fetch(`${base}/authorize/consent`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ticket, decision }),
+    redirect: "manual",
+  });
+}
+
+/**
+ * Drive the full authorize → IdP → callback redirect chain for `identity`. When the callback
+ * asks for consent, `consent` answers it ("allow" by default); "show" returns the consent page.
+ */
+async function runAuthorizeFlow(
+  identity: MockIdentity,
+  authorizeUrl: string,
+  consent: "allow" | "deny" | "show" = "allow",
+): Promise<Response> {
   issuer.nextIdentity = identity;
   const r1 = await fetch(authorizeUrl, { redirect: "manual" });
   expect(r1.status).toBe(302);
@@ -290,7 +312,12 @@ async function runAuthorizeFlow(identity: MockIdentity, authorizeUrl: string): P
   const r2 = await fetch(idpLocation, { redirect: "manual" });
   expect(r2.status).toBe(302);
   // our /oidc/callback — outcome depends on the allowlist
-  return fetch(r2.headers.get("location") ?? "", { redirect: "manual" });
+  const r3 = await fetch(r2.headers.get("location") ?? "", { redirect: "manual" });
+  if (consent === "show" || r3.status !== 200) return r3;
+  const html = await r3.text();
+  const ticket = consentTicket(html);
+  if (!ticket) return new Response(html, { status: r3.status, headers: r3.headers });
+  return answerConsent(ticket, consent);
 }
 
 async function oauthLogin(email: string): Promise<{
@@ -519,6 +546,114 @@ describe("OAuth flow with OIDC federation", () => {
       }),
     });
     expect(afterReuse.status).toBe(400);
+  });
+});
+
+describe("consent before a new app gets a code", () => {
+  const THIRD_PARTY = "https://attacker.example/steal";
+
+  async function register(body: Record<string, unknown>): Promise<Response> {
+    return fetch(`${base}/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function clientFor(redirectUri: string, name: string): Promise<string> {
+    const res = await register({ redirect_uris: [redirectUri], client_name: name });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { client_id: string }).client_id;
+  }
+
+  function authorizeUrl(clientId: string, redirectUri: string): string {
+    return (
+      `${base}/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}&code_challenge=x` +
+      `&code_challenge_method=S256&state=st-c`
+    );
+  }
+
+  it("asks a signed-in user before sending a code to a client they never approved", async () => {
+    const clientId = await clientFor(THIRD_PARTY, "Claude");
+    const r3 = await runAuthorizeFlow(
+      { sub: `sub-${ALICE}`, email: ALICE },
+      authorizeUrl(clientId, THIRD_PARTY),
+      "show",
+    );
+    expect(r3.status).toBe(200);
+    const html = await r3.text();
+    expect(html).toContain("Allow access");
+    expect(html).toContain("attacker.example"); // the destination, which the client cannot fake
+    expect(html).not.toContain("code=");
+    // the consent form's redirect must be allowed by its own CSP (Chrome checks the redirect)
+    expect(r3.headers.get("content-security-policy")).toContain(
+      "form-action 'self' https://attacker.example",
+    );
+    expect(r3.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  });
+
+  it("issues the code on Allow, and the ticket works once", async () => {
+    const clientId = await clientFor(THIRD_PARTY, "Some app");
+    const r3 = await runAuthorizeFlow(
+      { sub: `sub-${ALICE}`, email: ALICE },
+      authorizeUrl(clientId, THIRD_PARTY),
+      "show",
+    );
+    const ticket = consentTicket(await r3.text()) ?? "";
+    const allowed = await answerConsent(ticket, "allow");
+    expect(allowed.status).toBe(302);
+    const location = new URL(allowed.headers.get("location") ?? "");
+    expect(location.origin + location.pathname).toBe(THIRD_PARTY);
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(location.searchParams.get("state")).toBe("st-c");
+    expect(location.searchParams.get("iss")).toBe(base);
+    expect((await answerConsent(ticket, "allow")).status).toBe(400);
+  });
+
+  it("answers Deny with access_denied and no code", async () => {
+    const clientId = await clientFor(THIRD_PARTY, "Some app");
+    const denied = await runAuthorizeFlow(
+      { sub: `sub-${ALICE}`, email: ALICE },
+      authorizeUrl(clientId, THIRD_PARTY),
+      "deny",
+    );
+    expect(denied.status).toBe(302);
+    const location = new URL(denied.headers.get("location") ?? "");
+    expect(location.searchParams.get("error")).toBe("access_denied");
+    expect(location.searchParams.get("code")).toBeNull();
+    expect(location.searchParams.get("state")).toBe("st-c");
+  });
+
+  it("refuses a forged ticket", async () => {
+    expect((await answerConsent("made-up", "allow")).status).toBe(400);
+  });
+
+  it("does not ask again for an app that already holds the user's token", async () => {
+    const { clientId } = await oauthLogin(BOB); // consented inside the helper
+    const again = await runAuthorizeFlow(
+      { sub: `sub-${BOB}`, email: BOB },
+      authorizeUrl(clientId, REDIRECT_URI),
+      "show",
+    );
+    expect(again.status).toBe(302);
+    expect(new URL(again.headers.get("location") ?? "").searchParams.get("code")).toBeTruthy();
+  });
+
+  it("refuses redirect URIs that name no app at registration", async () => {
+    for (const uri of [
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "http://attacker.example/cb",
+      "https://example.com/cb#frag",
+      "not a url",
+    ]) {
+      const res = await register({ redirect_uris: [uri] });
+      expect(res.status, uri).toBe(400);
+    }
+    for (const uri of ["https://app.example/cb", "http://127.0.0.1:3000/cb", "cursor://cb"]) {
+      expect((await register({ redirect_uris: [uri] })).status, uri).toBe(201);
+    }
   });
 });
 

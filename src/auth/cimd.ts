@@ -1,6 +1,7 @@
 import type { ServeContext } from "../context.js";
 import { assertSafeGatewayUrl } from "../gateways.js";
 import { getClient, upsertMetadataClient, type StoredClient } from "./db.js";
+import { redirectUriProblem } from "./redirect-uri.js";
 
 /**
  * OAuth Client ID Metadata Documents (CIMD): instead of registering, a client
@@ -43,6 +44,10 @@ export function parseMetadataDocument(
     ? d.redirect_uris.filter((u): u is string => typeof u === "string" && u.length > 0)
     : [];
   if (redirectUris.length === 0) return "it lists no redirect_uris";
+  for (const uri of redirectUris) {
+    const problem = redirectUriProblem(uri);
+    if (problem) return `redirect URI ${uri.slice(0, 200)}: ${problem}`;
+  }
   // This server issues public-client tokens only ("none" + PKCE). A client
   // that cannot use "none" must not be accepted on a weaker method.
   // The list of methods a client can use is published as

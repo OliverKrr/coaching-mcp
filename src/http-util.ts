@@ -52,8 +52,30 @@ const HTML_SECURITY_HEADERS = {
   "referrer-policy": "no-referrer",
 } as const;
 
-export function sendHtml(res: ServerResponse, status: number, html: string): void {
-  res.writeHead(status, { "content-type": "text/html; charset=utf-8", ...HTML_SECURITY_HEADERS });
+/**
+ * `formAction` widens form-action for this one page beyond 'self': Chrome applies form-action
+ * to the redirect that follows a form POST, so a form whose answer redirects elsewhere (the OAuth
+ * consent page, back to the client) must name that target. Sources are origins or bare schemes.
+ */
+export function sendHtml(
+  res: ServerResponse,
+  status: number,
+  html: string,
+  opts: { formAction?: string[] } = {},
+): void {
+  const extra = (opts.formAction ?? []).filter((s) =>
+    /^[a-z][a-z0-9+.-]*:(\/\/[^\s;,]+)?$/i.test(s),
+  );
+  const headers = extra.length
+    ? {
+        ...HTML_SECURITY_HEADERS,
+        "content-security-policy": HTML_SECURITY_HEADERS["content-security-policy"].replace(
+          "form-action 'self'",
+          `form-action 'self' ${extra.join(" ")}`,
+        ),
+      }
+    : HTML_SECURITY_HEADERS;
+  res.writeHead(status, { "content-type": "text/html; charset=utf-8", ...headers });
   res.end(html);
 }
 

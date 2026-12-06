@@ -183,7 +183,20 @@ async function runAuthorizeFlow(identity: MockIdentity, authorizeUrl: string): P
   expect(r1.status).toBe(302);
   const r2 = await fetch(r1.headers.get("location") ?? "", { redirect: "manual" });
   expect(r2.status).toBe(302);
-  return fetch(r2.headers.get("location") ?? "", { redirect: "manual" });
+  const r3 = await fetch(r2.headers.get("location") ?? "", { redirect: "manual" });
+  if (r3.status !== 200) return r3;
+  // A new app is asked about first: allow it, as the user would.
+  const html = await r3.text();
+  const ticket = html.includes("/authorize/consent")
+    ? /name="ticket" value="([^"]+)"/.exec(html)?.[1]
+    : undefined;
+  if (!ticket) return new Response(html, { status: r3.status, headers: r3.headers });
+  return fetch(`${base}/authorize/consent`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ticket, decision: "allow" }),
+    redirect: "manual",
+  });
 }
 
 async function oauthLogin(email: string): Promise<{ access: string }> {

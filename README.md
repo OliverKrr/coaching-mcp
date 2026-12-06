@@ -221,6 +221,11 @@ access mode and enabled features, notes per app, setup steps, troubleshooting, a
 help: `OPERATOR_CONTACT` if set, and this repository's issues). `PUBLIC_URL/llms.txt` points to
 it, and the setup page offers the sentence to paste into the assistant.
 
+The first time an app connects, the user is asked after signing in whether to allow it; the
+page names where the access will be sent, since an app's name is its own claim. An app that
+already holds the user's tokens is not asked again. Redirect URIs must be https, loopback http,
+or a native app's own scheme.
+
 Each app registers as its own client with its own tokens, so one user can coach from several
 assistants at the same time on one record. The account page lists them under **Connected AI
 apps** (name, connected since, last used) with a per-app disconnect, which revokes that app's

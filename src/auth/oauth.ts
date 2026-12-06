@@ -13,12 +13,16 @@ import {
   createPendingAuth,
   createTelegramLinkToken,
   createWebSession,
+  getClient,
   getClientRedirectUris,
+  getUser,
+  hasLiveClientToken,
   issueTokens,
   lookupAccessToken,
   registerClient,
   rotateRefreshToken,
 } from "./db.js";
+import { redirectTarget, redirectUriProblem } from "./redirect-uri.js";
 
 /**
  * Built-in OAuth 2.1 authorization server, federating the human login to an
@@ -28,17 +32,22 @@ import {
  * step is the IdP's own login page, gated by the operator's email allowlist.
  */
 
+type PendingClient = {
+  clientId: string;
+  redirectUri: string;
+  clientState: string;
+  codeChallenge: string;
+};
+
 type PendingAuth = {
   purpose: "oauth" | "account";
   nonce: string;
   verifier: string;
-  client?: {
-    clientId: string;
-    redirectUri: string;
-    clientState: string;
-    codeChallenge: string;
-  };
+  client?: PendingClient;
 };
+
+/** A signed-in user's open consent question; the ticket is its pending_auth key. */
+type PendingConsent = { purpose: "consent"; userId: string; client: PendingClient };
 
 function oidcRedirectUri(ctx: ServeContext): string {
   return `${ctx.cfg.publicUrl}/oidc/callback`;
@@ -103,6 +112,16 @@ export async function handleRegister(
   if (redirectUris.length === 0) {
     sendJson(res, 400, { error: "invalid_redirect_uri" });
     return;
+  }
+  for (const uri of redirectUris) {
+    const problem = redirectUriProblem(uri);
+    if (problem) {
+      sendJson(res, 400, {
+        error: "invalid_redirect_uri",
+        error_description: `${uri.slice(0, 200)}: ${problem}`,
+      });
+      return;
+    }
   }
   const clientId = registerClient(ctx.authDb, redirectUris, meta);
   sendJson(res, 201, {
@@ -305,8 +324,32 @@ export async function handleOidcCallback(
     sendHtml(res, 400, page("Invalid request", "<h1>Invalid request</h1>"));
     return;
   }
+  // An app the user approved before (it holds a live token of theirs) gets its code at once.
+  // Any other client is asked about first: registration is open, so without this step one
+  // crafted /authorize link would send a signed-in user's code to whoever registered it.
+  if (hasLiveClientToken(ctx.authDb, user.id, client.clientId)) {
+    redirectWithCode(ctx, res, user.id, client);
+    return;
+  }
+  const ticket = createPendingAuth(ctx.authDb, {
+    purpose: "consent",
+    userId: user.id,
+    client,
+  } satisfies PendingConsent);
+  const target = redirectTarget(client.redirectUri);
+  sendHtml(res, 200, consentPage(ctx, ticket, client, user.email, target.label), {
+    formAction: [target.formAction],
+  });
+}
+
+function redirectWithCode(
+  ctx: ServeContext,
+  res: ServerResponse,
+  userId: string,
+  client: PendingClient,
+): void {
   const code = createAuthCode(ctx.authDb, {
-    user_id: user.id,
+    user_id: userId,
     client_id: client.clientId,
     redirect_uri: client.redirectUri,
     code_challenge: client.codeChallenge,
@@ -317,6 +360,79 @@ export async function handleOidcCallback(
     res,
     `${client.redirectUri}${sep}code=${encodeURIComponent(code)}${stateParam}${issParam(ctx)}`,
   );
+}
+
+/**
+ * The consent question. The app's name is whatever it registered, so the page leads with the
+ * one fact it cannot choose: where the answer is sent. The ticket is single-use and only ever
+ * rendered to the browser that just signed in, so it doubles as the form's CSRF token; the
+ * page CSP forbids framing.
+ */
+function consentPage(
+  ctx: ServeContext,
+  ticket: string,
+  client: PendingClient,
+  email: string,
+  targetLabel: string,
+): string {
+  const name = getClient(ctx.authDb, client.clientId)?.clientName ?? "An app";
+  return page(
+    "Allow access?",
+    `<h1>Allow access to your coaching account?</h1>
+<p><strong>${htmlEscape(name)}</strong> asks to read and change your coaching data, and to use the
+services you connected here, on behalf of <strong>${emailText(email)}</strong>.</p>
+<p>If you allow it, you are sent to <strong>${htmlEscape(targetLabel)}</strong>, and that app gets
+the access. The app's name above is its own claim; the destination is what counts.</p>
+<p>Only allow this if you just connected this server in an AI app yourself. If you followed a link
+someone sent you, choose Deny.</p>
+<form method="post" action="${ctx.cfg.publicUrl}/authorize/consent">
+<input type="hidden" name="ticket" value="${htmlEscape(ticket)}">
+<p><button name="decision" value="allow">Allow</button>
+<button name="decision" value="deny" class="quiet">Deny</button></p>
+</form>`,
+  );
+}
+
+/** The consent form's answer: a code for the client on Allow, access_denied on Deny. */
+export async function handleConsent(
+  ctx: ServeContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  let form: URLSearchParams;
+  try {
+    form = parseParams(await readBody(req), req.headers["content-type"]);
+  } catch {
+    sendHtml(res, 400, page("Invalid request", "<h1>Invalid request</h1>"));
+    return;
+  }
+  const pending = consumePendingAuth<PendingConsent>(ctx.authDb, form.get("ticket") ?? "");
+  if (!pending || pending.purpose !== "consent") {
+    sendHtml(
+      res,
+      400,
+      page(
+        "Request expired",
+        "<h1>This request has expired</h1><p>Start the connection again from your AI app.</p>",
+      ),
+    );
+    return;
+  }
+  const { client } = pending;
+  if (form.get("decision") !== "allow") {
+    ctx.log(`consent denied by ${pending.userId} for client ${client.clientId}`);
+    const sep = client.redirectUri.includes("?") ? "&" : "?";
+    const state = client.clientState ? `&state=${encodeURIComponent(client.clientState)}` : "";
+    redirect(res, `${client.redirectUri}${sep}error=access_denied${state}${issParam(ctx)}`);
+    return;
+  }
+  // Disabled between the login and the click: no code.
+  if (getUser(ctx.authDb, pending.userId)?.status !== "active") {
+    sendHtml(res, 403, page("Access not granted", "<h1>Access not granted</h1>"));
+    return;
+  }
+  ctx.log(`consent given by ${pending.userId} for client ${client.clientId}`);
+  redirectWithCode(ctx, res, pending.userId, client);
 }
 
 /**
