@@ -351,6 +351,11 @@ describe("self-registration", () => {
       },
     });
     expect(noSecret.status).toBe(403);
+    const wrongSecret = await postWebhook(
+      { message: { message_id: 1, chat: { id: CAROL_CHAT, type: "private" }, text: "/start x" } },
+      "not-the-secret",
+    );
+    expect(wrongSecret.status).toBe(403);
 
     const ok = await postWebhook(
       {

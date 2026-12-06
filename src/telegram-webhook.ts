@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   consumeTelegramLinkToken,
@@ -27,6 +28,13 @@ const captureRateLimiter = new RateLimiter(TELEGRAM_CAPTURES_PER_HOUR, 60 * 60 *
  * to come from the operator's own chat id. Always ends 200 once authenticated,
  * because Telegram retries anything else.
  */
+/** Constant-time: both sides hashed to 32 bytes, so neither length nor content leaks. */
+function secretMatches(sent: string | string[] | undefined, secret: string): boolean {
+  if (typeof sent !== "string" || !secret) return false;
+  const digest = (v: string) => createHash("sha256").update(v).digest();
+  return timingSafeEqual(digest(sent), digest(secret));
+}
+
 export async function handleTelegramWebhook(
   ctx: ServeContext,
   req: IncomingMessage,
@@ -37,7 +45,7 @@ export async function handleTelegramWebhook(
     sendJson(res, 404, { error: "not_found" });
     return;
   }
-  if (req.headers["x-telegram-bot-api-secret-token"] !== bot.webhookSecret) {
+  if (!secretMatches(req.headers["x-telegram-bot-api-secret-token"], bot.webhookSecret)) {
     sendJson(res, 403, { error: "forbidden" });
     return;
   }

@@ -114,6 +114,7 @@ function isPrivateV4(ip: string): boolean {
     a === 0 ||
     a === 10 ||
     a === 127 ||
+    a >= 224 || // multicast and reserved
     (a === 100 && b >= 64 && b <= 127) || // CGNAT
     (a === 169 && b === 254) || // link-local / cloud metadata
     (a === 172 && b >= 16 && b <= 31) ||
@@ -122,14 +123,54 @@ function isPrivateV4(ip: string): boolean {
   );
 }
 
-function isPrivateAddress(ip: string): boolean {
+/** The 16 bytes of an IPv6 address in any notation (compressed, embedded dotted quad). */
+function ipv6Bytes(ip: string): number[] | undefined {
+  let text = ip.toLowerCase().split("%")[0] as string;
+  const quad = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (quad) {
+    const v4 = (quad[1] as string).split(".").map(Number);
+    if (v4.some((n) => n > 255)) return undefined;
+    text = `${text.slice(0, quad.index)}${(((v4[0] as number) << 8) | (v4[1] as number)).toString(16)}:${(((v4[2] as number) << 8) | (v4[3] as number)).toString(16)}`;
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return undefined;
+  const head = halves[0] ? (halves[0] as string).split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? (halves[1] as string).split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  const groups = [...head, ...Array<string>(Math.max(fill, 0)).fill("0"), ...tail];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return undefined;
+  return groups.flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 0xff]);
+}
+
+const v4At = (b: number[], i: number): string => b.slice(i, i + 4).join(".");
+
+/**
+ * Whether an address is private, internal or otherwise no place for a gateway. IPv6 forms that
+ * carry an IPv4 address (mapped, compatible, NAT64 64:ff9b::/96, 6to4 2002::/16) are judged by
+ * that IPv4 address, whatever their notation; unparseable input counts as private.
+ */
+export function isPrivateAddress(ip: string): boolean {
   if (!ip.includes(":")) return isPrivateV4(ip);
-  const lower = ip.toLowerCase();
-  if (lower === "::" || lower === "::1") return true;
-  if (/^f[cd]/.test(lower)) return true; // fc00::/7 unique local
-  if (/^fe[89ab]/.test(lower)) return true; // fe80::/10 link-local
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mapped) return isPrivateV4(mapped[1] as string);
+  const b = ipv6Bytes(ip);
+  if (!b) return true;
+  const zeroTo = (n: number) => b.slice(0, n).every((x) => x === 0);
+  if (zeroTo(10) && b[10] === 0xff && b[11] === 0xff) return isPrivateV4(v4At(b, 12)); // mapped
+  if (zeroTo(12)) return true; // ::, ::1 and the deprecated IPv4-compatible form
+  if (
+    b[0] === 0x00 &&
+    b[1] === 0x64 &&
+    b[2] === 0xff &&
+    b[3] === 0x9b &&
+    b.slice(4, 12).every((x) => x === 0)
+  ) {
+    return isPrivateV4(v4At(b, 12)); // NAT64
+  }
+  if (b[0] === 0x20 && b[1] === 0x02) return isPrivateV4(v4At(b, 2)); // 6to4
+  const first = b[0] as number;
+  const second = b[1] as number;
+  if ((first & 0xfe) === 0xfc) return true; // fc00::/7 unique local
+  if (first === 0xfe && (second & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if (first === 0xff) return true; // multicast
   return false;
 }
 
