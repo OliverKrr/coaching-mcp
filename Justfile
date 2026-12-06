@@ -59,7 +59,12 @@ release version:
     [ -z "$lock" ] || { [ "$lock" = "$(printf '2\t2\tpackage-lock.json')" ] && [ "$stamped" = 2 ]; } || { echo "abort: package-lock.json changed beyond its two version lines" >&2; git diff --stat -- package-lock.json >&2; exit 1; }
     node -e 'const fs=require("fs");const p="src/version.ts";const v=process.argv[1];const s=fs.readFileSync(p,"utf8").replace(/export const VERSION = "[^"]+"/, `export const VERSION = "${v}"`);fs.writeFileSync(p,s);' "$v"
     grep -q "\"$v\"" src/version.ts || { echo "abort: src/version.ts stamp failed" >&2; exit 1; }
-    npm run check && npm run check:types && npm test && npm run build
+    # One command per line: under set -e a failure inside an && chain does not abort, so the
+    # chained form let v3.12.0 publish past a failing test.
+    npm run check
+    npm run check:types
+    npm test
+    npm run build
     git add package.json package-lock.json src/version.ts
     git diff --cached --quiet || git commit -m "release: v$v"
     git tag -a "v$v" -m "coaching-mcp v$v"
