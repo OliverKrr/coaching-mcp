@@ -74,11 +74,28 @@ export type SuggestedGateway = {
   name: string;
   prefix: string;
   website: string;
+  /** Fixed server URL, prefilled; absent where each user has a personal URL. */
+  url?: string;
   description: { en: string; de: string };
   urlHint: { en: string; de: string };
 };
 
 export const SUGGESTED_GATEWAYS: readonly SuggestedGateway[] = [
+  {
+    id: "intervals",
+    name: "Intervals.icu",
+    prefix: "intervals",
+    website: "https://www.intervals.icu/connector/",
+    url: "https://mcp.intervals.icu/mcp",
+    description: {
+      en: "the official Intervals MCP Connector: your intervals.icu activities, fitness, wellness, calendar and workout library, read and planned in coaching conversations (needs an Intervals.icu Supporter plan)",
+      de: "der offizielle Intervals MCP Connector: deine intervals.icu-Aktivitäten, Fitness, Wellness, Kalender und Workout-Bibliothek, gelesen und geplant in deinen Coaching-Unterhaltungen (erfordert einen Intervals.icu-Supporter-Plan)",
+    },
+    urlHint: {
+      en: "The URL is filled in and there is no key to copy: leave the token empty, add the server, then press Connect and sign in at intervals.icu.",
+      de: "Die URL ist schon eingetragen, es gibt keinen Schlüssel zu kopieren: Token leer lassen, Server hinzufügen, dann Verbinden drücken und bei intervals.icu anmelden.",
+    },
+  },
   {
     id: "icusync",
     name: "IcuSync",

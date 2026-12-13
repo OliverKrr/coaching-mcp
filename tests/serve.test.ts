@@ -2821,6 +2821,22 @@ describe("MCP gateways (user-attached upstream servers)", () => {
     expect(prefilled).toContain('value="IcuSync"');
     expect(prefilled).toContain('value="icusync"');
     expect(prefilled).toContain("IcuSync dashboard");
+    expect(prefilled).not.toContain('value="https://'); // personal-URL presets leave the URL empty
+  });
+
+  it("prefills the fixed URL of a preset that has one", async () => {
+    const session = await loginWithCsrf(BOB);
+    await removeAllGateways(session);
+    const plain = await accountHtml(session);
+    expect(plain).toContain("https://www.intervals.icu/connector/");
+    expect(plain).not.toContain('value="https://mcp.intervals.icu/mcp"');
+    const prefilled = await (
+      await fetch(`${base}/account?preset=intervals`, { headers: { cookie: session.cookie } })
+    ).text();
+    expect(prefilled).toContain('value="Intervals.icu"');
+    expect(prefilled).toContain('value="intervals"');
+    expect(prefilled).toContain('value="https://mcp.intervals.icu/mcp"');
+    expect(prefilled).toContain("no key to copy");
   });
 
   it("hides a suggestion once its prefix is attached and ignores unknown presets", async () => {

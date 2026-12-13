@@ -706,7 +706,7 @@ ${garminBlock}
 ${suggestions
   .map(
     (s) => `<p><strong>${htmlEscape(s.name)}</strong> — ${htmlEscape(s.description[lang])}.<br>
-<span class="muted">${t.gwGetUrlAt} <a href="${htmlEscape(s.website)}" target="_blank" rel="noopener noreferrer">${htmlEscape(s.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>${t.gwThen}</span> <a href="${base}/account?preset=${encodeURIComponent(s.id)}#add-server">${t.gwPrefill}</a>.</p>`,
+<span class="muted">${s.url ? t.gwDetailsAt : t.gwGetUrlAt} <a href="${htmlEscape(s.website)}" target="_blank" rel="noopener noreferrer">${htmlEscape(s.website.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a>${t.gwThen}</span> <a href="${base}/account?preset=${encodeURIComponent(s.id)}#add-server">${t.gwPrefill}</a>.</p>`,
   )
   .join("\n")}`
       : "";
@@ -734,7 +734,7 @@ ${suggestionsBlock}
 <input type="hidden" name="csrf" value="${csrf}">
 <p><label for="gw_name">${t.gwName}</label> <input id="gw_name" name="name" required maxlength="40" placeholder="e.g. IcuSync"${preset ? ` value="${htmlEscape(preset.name)}"` : ""}><br>
 <span class="muted">${t.gwNameNote}</span></p>
-<p><label for="gw_url">${t.gwUrl}</label> <input id="gw_url" name="url" type="url" required placeholder="https://…"${preset ? " autofocus" : ""}><br>
+<p><label for="gw_url">${t.gwUrl}</label> <input id="gw_url" name="url" type="url" required placeholder="https://…"${preset?.url ? ` value="${htmlEscape(preset.url)}"` : preset ? " autofocus" : ""}><br>
 <span class="muted">${t.gwUrlNote}</span>${presetUrlHint}</p>
 <p><label for="gw_bearer">${t.gwBearer}</label>: <input id="gw_bearer" name="bearer" type="password" autocomplete="off"><br>
 <span class="muted">${t.gwBearerNote}</span></p>
@@ -940,6 +940,7 @@ const ACCOUNT_EN = {
     "Attach other MCP servers here and their tools appear in your coaching conversations — so one connector is enough even where your AI app allows only one. You sign in to each server as yourself (your own account and subscription there); credentials are stored encrypted, never shown again, and removed with your account.",
   gwSuggested: "Suggested:",
   gwGetUrlAt: "Get your personal MCP URL at",
+  gwDetailsAt: "Details at",
   gwThen: ", then",
   gwPrefill: "prefill the form below",
   gwTools: "tools:",
@@ -1050,6 +1051,7 @@ const ACCOUNT_DE: AccountStrings = {
     "Hänge hier weitere MCP-Server an, dann stehen ihre Tools in deinen Coaching-Unterhaltungen bereit — ein Connector genügt, auch wo deine KI-App nur einen erlaubt. Du meldest dich bei jedem Server als du selbst an (eigenes Konto und Abo dort); Zugangsdaten werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht.",
   gwSuggested: "Vorschläge:",
   gwGetUrlAt: "Hol dir deine persönliche MCP-URL auf",
+  gwDetailsAt: "Details auf",
   gwThen: ", dann",
   gwPrefill: "Formular unten vorbefüllen",
   gwTools: "Tools:",
