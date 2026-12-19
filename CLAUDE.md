@@ -53,11 +53,13 @@ rather than editing either by hand, because a mismatch between them has happened
   per-session tools registered in `src/mcp-http.ts` (`request_quota_increase`, `notify_user`,
   `refresh_connected_servers`, the Hevy, Intervals.icu and Garmin tools from `src/integrations/`, and
   gateway-mounted upstream tools).
-- Environment variables: the table in `README.md` ("Environment variables (serve mode)"). It
+- Environment variables: the table in `docs/configuration.md`. It
   leaves out only `TELEGRAM_API_BASE`, which exists for tests. Stdio mode reads only `DATA_DIR`, `SEED_DIR`, the `HISTORY_*` vars and
   `INDEX_BUDGET_BYTES`. Tuning values such as `MAX_SESSIONS_TOTAL` and the heap thresholds are
   constants in `src/mcp-http.ts` and `src/serve.ts`, not env vars.
-- Operator-facing docs: `README.md`. Release steps: `RELEASING.md`.
+- Operator-facing docs: `README.md` (newcomers: pitch, quick start, AI apps, security) and `docs/`
+  (`operating.md`, `configuration.md`, `tools.md`, `integrations.md`, `topics-and-routines.md`).
+  Release steps: `RELEASING.md`.
 
 ## Conventions
 
