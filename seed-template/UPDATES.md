@@ -201,7 +201,7 @@ scripts between sessions.
 - Raw exports (`icu_export_activities`, `icu_export_wellness`) return
   compact CSV. Ask only for the date range and fields the question needs.
 - Write CSV tool results into a sandbox file verbatim (`cat > data.csv
-<<'EOF'` … `EOF`). **Never transcribe values by hand** — hand-copied data
+  <<'EOF'` … `EOF`). **Never transcribe values by hand** — hand-copied data
   is the number-one source of silent errors.
 - Structured personal measurements live in the metrics store
   (`get_metrics`); workout details come from the Hevy tools when connected.
