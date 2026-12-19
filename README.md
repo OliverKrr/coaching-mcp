@@ -1,5 +1,6 @@
 # coaching-mcp
 
+[![ci](https://github.com/OliverKrr/coaching-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/OliverKrr/coaching-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/OliverKrr/coaching-mcp?sort=semver)](https://github.com/OliverKrr/coaching-mcp/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%E2%89%A526-brightgreen)
@@ -533,4 +534,4 @@ coaching data, e-mail addresses, deployment URLs, or API keys** (issues and PRs 
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

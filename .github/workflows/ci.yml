@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      # The lockfile is reviewed and committed; min-release-age (.npmrc) gates new versions, not ci.
+      - run: npm ci --no-audit --no-fund
+        env:
+          NPM_CONFIG_MIN_RELEASE_AGE: 0
+      - name: lint and format
+        run: npm run check
+      - name: types
+        run: npm run check:types
+      - name: tests
+        run: npm test
+      - name: build
+        run: npm run build
