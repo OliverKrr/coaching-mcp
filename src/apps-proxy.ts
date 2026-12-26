@@ -23,8 +23,12 @@ import { page } from "./web/layout.js";
  * as `/base/x`. `PROTECTED_APP_<NAME>_HEADER="Name: value"` adds one request
  * header to everything forwarded, so the app can tell the proxy apart from any
  * other local client; a client-sent header of that name is replaced, never
- * passed through.
+ * passed through. `X-Forwarded-Email` always names the signed-in user, so an app
+ * shared by several people can keep their data apart.
  */
+
+/** Tells the app who is signed in. Set by this proxy only: a client-sent copy never passes. */
+export const USER_HEADER = "x-forwarded-email";
 
 /**
  * This server's own cookies (the account session, src/account.ts, and the language choice,
@@ -145,7 +149,12 @@ function parseAppHeader(
   if (colon === -1 || !/^[a-z0-9-]+$/.test(headerName) || !value) {
     throw new Error(`PROTECTED_APP header for "${name}" not understood (want "Name: value")`);
   }
-  if (headerName === "host" || headerName === "x-forwarded-prefix" || HOP_BY_HOP.has(headerName)) {
+  if (
+    headerName === "host" ||
+    headerName === "x-forwarded-prefix" ||
+    headerName === USER_HEADER ||
+    HOP_BY_HOP.has(headerName)
+  ) {
     throw new Error(`PROTECTED_APP header for "${name}" may not set ${headerName}`);
   }
   return { name: headerName, value };
@@ -157,12 +166,13 @@ export function upstreamRequest(
   prefixPath: string,
   targetPath: string,
   reqHeaders: IncomingMessage["headers"],
+  email: string,
 ): { path: string; headers: Record<string, string | string[]> } {
   const target = new URL(app.url);
   const headers: Record<string, string | string[]> = {};
   for (const [k, v] of Object.entries(reqHeaders)) {
     if (v === undefined || HOP_BY_HOP.has(k) || k === "host" || k === "content-length") continue;
-    if (app.header && k === app.header.name) continue;
+    if (k === USER_HEADER || (app.header && k === app.header.name)) continue;
     if (k === "cookie") {
       const kept = stripOwnCookies(v);
       if (kept) headers.cookie = kept;
@@ -172,6 +182,7 @@ export function upstreamRequest(
   }
   headers.host = target.host;
   headers["x-forwarded-prefix"] = prefixPath;
+  headers[USER_HEADER] = email.toLowerCase();
   headers["accept-encoding"] = "identity"; // we rewrite HTML — no compressed bodies
   if (app.header) headers[app.header.name] = app.header.value;
   // The app's root is the bare base path. Frameworks redirect "<base>/" to
@@ -202,7 +213,13 @@ export function handleAppRoute(
   if (!app) return false;
 
   if (!auth) {
-    redirect(res, `${ctx.cfg.publicUrl}/account`);
+    // Signing in only makes sense for a page load; a script's request gets a plain refusal.
+    const mode = req.headers["sec-fetch-mode"];
+    if (req.method === "GET" && (mode === undefined || mode === "navigate")) {
+      redirect(res, `${ctx.cfg.publicUrl}/account/login?app=${app.name}`);
+    } else {
+      sendHtml(res, 401, page("Signed out", "<h1>Signed out</h1><p>Reload the page.</p>"));
+    }
     return true;
   }
   const user = getUser(ctx.authDb, auth.userId);
@@ -232,7 +249,7 @@ export function handleAppRoute(
   const prefix = `${ctx.cfg.publicUrl}/apps/${app.name}`;
   const prefixPath = new URL(prefix).pathname; // path part only, for cookies/Location
   const targetPath = (match[2] ?? "/") + url.search;
-  proxy(ctx, app, prefixPath, targetPath, req, res);
+  proxy(ctx, app, prefixPath, targetPath, user.email, req, res);
   return true;
 }
 
@@ -241,11 +258,12 @@ function proxy(
   app: ProtectedApp,
   prefixPath: string,
   targetPath: string,
+  email: string,
   req: IncomingMessage,
   res: ServerResponse,
 ): void {
   const target = new URL(app.url);
-  const { path, headers } = upstreamRequest(app, prefixPath, targetPath, req.headers);
+  const { path, headers } = upstreamRequest(app, prefixPath, targetPath, req.headers, email);
 
   const upstream = httpRequest(
     {

@@ -44,6 +44,7 @@ type PendingAuth = {
   nonce: string;
   verifier: string;
   client?: PendingClient;
+  app?: string;
 };
 
 /** A signed-in user's open consent question; the ticket is its pending_auth key. */
@@ -195,8 +196,13 @@ export async function handleAuthorize(
 }
 
 /** Account-page login: same IdP flow, but the destination is a web session. */
-export async function startAccountLogin(ctx: ServeContext, res: ServerResponse): Promise<void> {
-  await startIdpLogin(ctx, res, { purpose: "account" });
+/** `app`: the protected app (/apps/<app>/) to return to; without it the account page. */
+export async function startAccountLogin(
+  ctx: ServeContext,
+  res: ServerResponse,
+  app?: string,
+): Promise<void> {
+  await startIdpLogin(ctx, res, { purpose: "account", ...(app ? { app } : {}) });
 }
 
 async function startIdpLogin(
@@ -310,10 +316,11 @@ export async function handleOidcCallback(
   ctx.log(`login ok: ${user.email} (${user.id})`);
 
   if (pending.purpose === "account") {
-    const session = createWebSession(ctx.authDb, user.id);
+    const ttl = pending.app ? ctx.cfg.appSessionTtlSec : 86400;
+    const session = createWebSession(ctx.authDb, user.id, ttl);
     res.writeHead(302, {
-      location: `${ctx.cfg.publicUrl}/account`,
-      "set-cookie": `account_session=${encodeURIComponent(session.id)}; Max-Age=86400; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      location: `${ctx.cfg.publicUrl}/${pending.app ? `apps/${pending.app}/` : "account"}`,
+      "set-cookie": `account_session=${encodeURIComponent(session.id)}; Max-Age=${ttl}; Path=/; HttpOnly; Secure; SameSite=Lax`,
     });
     res.end();
     return;

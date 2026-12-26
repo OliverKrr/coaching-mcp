@@ -143,29 +143,60 @@ describe("upstreamRequest", () => {
   };
 
   it("prepends the base path and sets the prefix", () => {
-    const { path, headers } = upstreamRequest(app, "/apps/d", "/x?q=1", {});
+    const { path, headers } = upstreamRequest(app, "/apps/d", "/x?q=1", {}, "a@example.com");
     expect(path).toBe("/base/x?q=1");
     expect(headers["x-forwarded-prefix"]).toBe("/apps/d");
     expect(headers.host).toBe("d:1");
   });
 
   it("forwards the app's root as the bare base path, so a trailing-slash redirect cannot loop", () => {
-    expect(upstreamRequest(app, "/apps/d", "/", {}).path).toBe("/base");
-    expect(upstreamRequest(app, "/apps/d", "/?x=1", {}).path).toBe("/base?x=1");
-    expect(upstreamRequest({ ...app, basePath: "" }, "/apps/d", "/", {}).path).toBe("/");
+    expect(upstreamRequest(app, "/apps/d", "/", {}, "a@example.com").path).toBe("/base");
+    expect(upstreamRequest(app, "/apps/d", "/?x=1", {}, "a@example.com").path).toBe("/base?x=1");
+    expect(
+      upstreamRequest({ ...app, basePath: "" }, "/apps/d", "/", {}, "a@example.com").path,
+    ).toBe("/");
   });
 
   it("replaces a client-sent copy of the app header", () => {
-    const { headers } = upstreamRequest(app, "/apps/d", "/", { "x-proxy-secret": "forged" });
+    const { headers } = upstreamRequest(
+      app,
+      "/apps/d",
+      "/",
+      { "x-proxy-secret": "forged" },
+      "a@example.com",
+    );
     expect(headers["x-proxy-secret"]).toBe("real");
   });
 
+  it("names the signed-in user and drops a client-sent name", () => {
+    const { headers } = upstreamRequest(
+      app,
+      "/apps/d",
+      "/",
+      { "x-forwarded-email": "forged@example.com" },
+      "Alice@Example.com",
+    );
+    expect(headers["x-forwarded-email"]).toBe("alice@example.com");
+  });
+
   it("forwards the app's cookies but never this server's own", () => {
-    const { headers } = upstreamRequest(app, "/apps/d", "/", {
-      cookie: "account_session=secret; dash_sid=abc; lang=de",
-    });
+    const { headers } = upstreamRequest(
+      app,
+      "/apps/d",
+      "/",
+      {
+        cookie: "account_session=secret; dash_sid=abc; lang=de",
+      },
+      "a@example.com",
+    );
     expect(headers.cookie).toBe("dash_sid=abc");
-    const none = upstreamRequest(app, "/apps/d", "/", { cookie: "account_session=secret" });
+    const none = upstreamRequest(
+      app,
+      "/apps/d",
+      "/",
+      { cookie: "account_session=secret" },
+      "a@example.com",
+    );
     expect(none.headers.cookie).toBeUndefined();
   });
 });

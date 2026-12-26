@@ -136,6 +136,7 @@ export function loadServeConfig(env: NodeJS.ProcessEnv = process.env): ServeConf
     publicUrl: required("PUBLIC_URL").replace(/\/+$/, ""),
     accessTokenTtlSec: Number(env.ACCESS_TOKEN_TTL ?? 3600),
     refreshTokenTtlSec: Number(env.REFRESH_TOKEN_TTL ?? 7776000),
+    appSessionTtlSec: Number(env.APP_SESSION_TTL ?? 86400),
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
     apps: parseProtectedApps(env),
     quotaDefaultMb: Number(env.QUOTA_DEFAULT_MB ?? 50),

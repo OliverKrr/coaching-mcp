@@ -114,6 +114,7 @@ beforeAll(async () => {
     publicUrl: "http://placeholder.invalid",
     accessTokenTtlSec: 3600,
     refreshTokenTtlSec: 7776000,
+    appSessionTtlSec: 2592000,
     apps: [],
     quotaDefaultMb: 0.01, // ≈10.5 KB — small enough to exercise quota paths
   };

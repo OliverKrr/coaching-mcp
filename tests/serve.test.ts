@@ -17,7 +17,7 @@ import {
 import { unzipSync, strFromU8 } from "fflate";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { request, createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -112,7 +112,13 @@ const mockApp = createServer((req, res) => {
       "content-type": "application/json",
       "set-cookie": "sid=1; Path=/base/apps/baseapp",
     });
-    res.end(JSON.stringify({ path: url.pathname, secret: req.headers["x-app-secret"] ?? null }));
+    res.end(
+      JSON.stringify({
+        path: url.pathname,
+        secret: req.headers["x-app-secret"] ?? null,
+        user: req.headers["x-forwarded-email"] ?? null,
+      }),
+    );
     return;
   }
   if (url.pathname === "/" && req.method === "GET") {
@@ -207,6 +213,7 @@ beforeAll(async () => {
     publicUrl: "http://placeholder.invalid",
     accessTokenTtlSec: 3600,
     refreshTokenTtlSec: 7776000,
+    appSessionTtlSec: 2592000,
     secretsKey: Buffer.alloc(32, 7),
     apps: [
       { name: "testapp", url: mockAppUrl, basePath: "", emails: new Set([ALICE]) },
@@ -2173,9 +2180,36 @@ describe("user secrets & Hevy integration", () => {
 
 describe("protected app proxy", () => {
   it("requires a session", async () => {
-    const res = await fetch(`${base}/apps/testapp/`, { redirect: "manual" });
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`${base}/account`);
+    // node:http, because fetch sets Sec-Fetch-Mode itself and a page load cannot be told apart.
+    const load = (headers: Record<string, string>, method = "GET") =>
+      new Promise<{ status?: number; location?: string }>((resolve, reject) => {
+        request(`${base}/apps/testapp/`, { headers, method }, (res) => {
+          res.resume();
+          resolve({ status: res.statusCode, location: res.headers.location });
+        })
+          .on("error", reject)
+          .end();
+      });
+    const login = { status: 302, location: `${base}/account/login?app=testapp` };
+    expect(await load({})).toEqual(login);
+    expect(await load({ "sec-fetch-mode": "navigate" })).toEqual(login);
+    expect((await load({ "sec-fetch-mode": "cors" })).status).toBe(401);
+    expect((await load({ "sec-fetch-mode": "navigate" }, "POST")).status).toBe(401);
+  });
+
+  it("returns to the app after a sign-in that started there, and to nowhere else", async () => {
+    const app = await runAuthorizeFlow(
+      { sub: `sub-${ALICE}`, email: ALICE },
+      `${base}/account/login?app=testapp`,
+    );
+    expect(app.headers.get("location")).toBe(`${base}/apps/testapp/`);
+    expect(app.headers.get("set-cookie")).toContain("Max-Age=2592000");
+    const other = await runAuthorizeFlow(
+      { sub: `sub-${ALICE}`, email: ALICE },
+      `${base}/account/login?app=//evil.example`,
+    );
+    expect(other.headers.get("location")).toBe(`${base}/account`);
+    expect(other.headers.get("set-cookie")).toContain("Max-Age=86400");
   });
 
   it("requires the app's own allowlist, not just a login", async () => {
@@ -2218,10 +2252,14 @@ describe("protected app proxy", () => {
   it("forwards under the target's base path and replaces a client-sent app header", async () => {
     const cookie = await accountLogin(ALICE);
     const res = await fetch(`${base}/apps/baseapp/dashboard?x=1`, {
-      headers: { cookie, "x-app-secret": "forged" },
+      headers: { cookie, "x-app-secret": "forged", "x-forwarded-email": "forged@example.com" },
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ path: "/base/apps/baseapp/dashboard", secret: "s3cret" });
+    expect(await res.json()).toEqual({
+      path: "/base/apps/baseapp/dashboard",
+      secret: "s3cret",
+      user: ALICE,
+    });
   });
 
   it("sends no app header to an app that has none configured", async () => {

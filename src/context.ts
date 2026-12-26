@@ -22,6 +22,8 @@ export type ServeConfig = {
   publicUrl: string;
   accessTokenTtlSec: number;
   refreshTokenTtlSec: number;
+  /** Web session lifetime after a sign-in that started at a protected app. */
+  appSessionTtlSec: number;
   /** Master key for the per-user secret store; absent → integrations disabled. */
   secretsKey?: Buffer;
   /** Internal web apps served behind the login at /apps/<name>/. */

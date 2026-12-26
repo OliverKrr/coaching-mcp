@@ -27,6 +27,7 @@ Environment variables of `coaching-mcp serve`. The single-user stdio mode reads 
 | `PROTECTED_APPS`              | —                             | `name=http://host:port[/base],…` internal tools served at `/apps/<name>/` behind the login                |
 | `PROTECTED_APP_<NAME>_EMAILS` | —                             | Per-app email allowlist (required for anyone to reach the app)                                            |
 | `PROTECTED_APP_<NAME>_HEADER` | —                             | `Name: value` header added to every request forwarded to that app (a client-sent copy is replaced)        |
+| `APP_SESSION_TTL`             | `86400`                       | Web session lifetime (seconds) after a sign-in that started at a protected app                            |
 | `HEVY_API_BASE`               | `https://api.hevyapp.com/v1`  | Hevy API base (override for tests)                                                                        |
 | `GARMIN_API_BASE`             | Garmin's API host             | Garmin Personal API base (override for tests)                                                             |
 | `GARMIN_DOCS_URL`             | Garmin's Swagger page         | Garmin spec source: docs page or plain OpenAPI JSON URL (override for tests)                              |

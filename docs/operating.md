@@ -107,7 +107,12 @@ An app built for a fixed base path (a framework `basePath`) takes it as the path
 same public path it is served under, and its own prefixed URLs pass through unchanged.
 `PROTECTED_APP_<NAME>_HEADER="Name: value"` adds one header to every forwarded request, for
 example a shared secret that lets the app refuse clients that bypass the proxy. A client-sent
-header of that name is replaced.
+header of that name is replaced. Every forwarded request also carries `X-Forwarded-Email`, the
+address of the signed-in user, so one app can serve several people and keep their data apart.
+
+Opening an app signed out goes straight to the login and back to the app. The session then lasts
+`APP_SESSION_TTL`; raise it for apps installed on a phone. Someone who only uses an app still needs
+an active account here: list the address in `ALLOWED_EMAILS` or approve the request.
 
 ## Single-user stdio mode
 

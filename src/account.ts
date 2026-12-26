@@ -88,7 +88,8 @@ export async function handleAccountRoute(
   const t = lang === "de" ? ACCOUNT_DE : ACCOUNT_EN;
 
   if (path === "/account/login" && req.method === "GET") {
-    await startAccountLogin(ctx, res);
+    const app = url.searchParams.get("app");
+    await startAccountLogin(ctx, res, ctx.cfg.apps.find((a) => a.name === app)?.name);
     return true;
   }
 
