@@ -1,5 +1,6 @@
 import { htmlEscape } from "../http-util.js";
 import { REPO_URL, VERSION } from "../version.js";
+import { ICON } from "./icon.js";
 
 /**
  * The page shell for every server-rendered page: document skeleton, design
@@ -49,45 +50,41 @@ const NAV_LABELS = {
   },
 } as const;
 
-// A rounded square with a "C" arc, in the accent color (# → %23).
-const FAVICON =
-  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233557c7'/><path d='M21.5 12a6.5 6.5 0 1 0 0 8' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round'/></svg>";
-
 const CSS = `*{box-sizing:border-box}
 :root{color-scheme:light dark;
---bg:#f7f7f5;--surface:#fff;--fg:#1c1e21;--muted:#63666b;--border:#e3e3e0;
---accent:#3557c7;--accent-fg:#fff;--danger:#b3261e;--ok:#1a7f37;--warn:#9a6700;--code-bg:#efefec}
+--bg:#f4f4f1;--surface:#fff;--fg:#1c1c1a;--muted:#5f5f5a;--border:#e1e1dc;--link:#1f5fd6;
+--accent:#a31fc4;--accent-fg:#fff;--danger:#b3261e;--ok:#17703a;--warn:#8a5a00;--code-bg:#efefeb}
 @media (prefers-color-scheme:dark){:root{
---bg:#121416;--surface:#1c1f23;--fg:#e8eaed;--muted:#9aa0a6;--border:#34383d;
---accent:#8ab4f8;--accent-fg:#101318;--danger:#f28b82;--ok:#81c995;--warn:#e2c06e;--code-bg:#282c31}}
+--bg:#161615;--surface:#21211f;--fg:#ececea;--muted:#a3a39d;--border:#363633;--link:#8ab4ff;
+--accent:#d966ff;--accent-fg:#0e1726;--danger:#ff8a80;--ok:#5fd38a;--warn:#f5c04a;--code-bg:#2b2b29}}
 body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
 header.site{border-bottom:1px solid var(--border);background:var(--surface)}
 header.site .inner{max-width:680px;margin:0 auto;padding:.6rem 1.25rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 header.site .inner.wide,main.wide{max-width:min(1500px,95vw)}
 .brand{display:flex;align-items:center;gap:.5rem;font-weight:650;color:var(--fg);text-decoration:none}
-.brand .mark{width:.7rem;height:.7rem;border-radius:50%;background:var(--accent)}
+.brand img{width:28px;height:28px;border-radius:7px}
 header.site nav{margin-left:auto;display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}
-header.site nav a{color:var(--muted);text-decoration:none;padding:.28rem .6rem;border-radius:6px;font-size:.95rem}
-header.site nav a:hover{color:var(--fg)}
-header.site nav a[aria-current]{color:var(--fg);font-weight:600;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+header.site nav a{color:var(--fg);text-decoration:none;padding:.3rem .75rem;border-radius:999px;font-size:.88rem;background:var(--code-bg);border:1px solid var(--border)}
+header.site nav a:hover{border-color:var(--accent)}
+header.site nav a[aria-current]{color:var(--accent-fg);background:var(--accent);border-color:var(--accent)}
 header.site nav a.lang{font-size:.85rem;padding:.28rem .45rem}
 header.site nav .sep{width:1px;height:1rem;background:var(--border);margin:0 .35rem}
 main{max-width:680px;margin:0 auto;padding:1.4rem 1.25rem 3.5rem}
 h1{font-size:1.55rem;line-height:1.25;margin:1rem 0 .6rem}
 h2{font-size:1.15rem;line-height:1.3}
-a{color:var(--accent)}
+a{color:var(--link);text-underline-offset:2px}
 table{border-collapse:collapse;width:100%;margin:1rem 0}
 td,th{text-align:left;padding:.4rem .6rem;border-bottom:1px solid var(--border);vertical-align:top}
 th{color:var(--muted);font-weight:600}
 td form{margin:.25rem 0}
-button{padding:.5rem 1.1rem;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-fg);border:none;border-radius:7px;white-space:nowrap}
+button{min-height:40px;padding:.45rem 1rem;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-fg);border:1px solid var(--accent);border-radius:10px;white-space:nowrap}
 button:hover{filter:brightness(1.08)}
 button.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
 button.quiet{background:transparent;color:var(--muted);border:1px solid var(--border)}
-input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:.45rem .6rem}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.45rem .6rem}
 input[type=text],input[type=email],input[type=password],input[type=url]{width:100%}
 form{margin:1rem 0}
-.card{border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;margin:1.1rem 0;background:var(--surface)}
+.card{border:1px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin:1.1rem 0;background:var(--surface)}
 .card.danger{border-color:color-mix(in srgb,var(--danger) 45%,var(--border))}
 .muted{color:var(--muted);font-size:.92rem}
 .scroll{overflow-x:auto}
@@ -137,7 +134,7 @@ function renderNav(nav: NavOpts, wide: boolean): string {
   const item = (key: NonNullable<NavOpts["active"]>, href: string, label: string): string =>
     `<a href="${href}"${nav.active === key ? ' aria-current="page"' : ""}>${label}</a>`;
   return `<header class="site"><div class="inner${wide ? " wide" : ""}">
-<a class="brand" href="${nav.base}/"><span class="mark"></span>Coaching hub</a>
+<a class="brand" href="${nav.base}/"><img src="${ICON}" alt="">Coaching Cockpit</a>
 <nav>${item("guide", `${nav.base}/`, labels.guide)}${item("routines", `${nav.base}/routines`, labels.routines)}${nav.signedIn ? item("data", `${nav.base}/account/data`, labels.data) : ""}${item("account", `${nav.base}/account`, nav.signedIn ? labels.account : labels.signIn)}${nav.admin ? item("admin", `${nav.base}/admin`, labels.admin) : ""}${langToggle(nav)}</nav>
 </div></header>`;
 }
@@ -149,9 +146,9 @@ export function page(title: string, body: string, opts: PageOpts = {}): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121416">
-<link rel="icon" href="${FAVICON}">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161615">
+<link rel="icon" href="${ICON}">
 <title>${htmlEscape(title)}</title>
 <style>${CSS}</style>
 </head>
