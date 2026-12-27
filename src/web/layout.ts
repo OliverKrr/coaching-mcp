@@ -58,18 +58,21 @@ const CSS = `*{box-sizing:border-box}
 --bg:#161615;--surface:#21211f;--fg:#ececea;--muted:#a3a39d;--border:#363633;--link:#8ab4ff;
 --accent:#d966ff;--accent-fg:#0e1726;--danger:#ff8a80;--ok:#5fd38a;--warn:#f5c04a;--code-bg:#2b2b29}}
 body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
-header.site{border-bottom:1px solid var(--border);background:var(--surface)}
-header.site .inner{max-width:680px;margin:0 auto;padding:.6rem 1.25rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+header.site{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);background:var(--bg)}
+header.site .inner{max-width:680px;margin:0 auto;padding:10px 14px 8px}
+header.site .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header.site .inner.wide,main.wide{max-width:min(1500px,95vw)}
-.brand{display:flex;align-items:center;gap:.5rem;font-weight:650;color:var(--fg);text-decoration:none}
+.brand{display:flex;align-items:center;gap:8px;font-size:1.15rem;font-weight:700;white-space:nowrap;color:var(--fg);text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
-header.site nav{margin-left:auto;display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}
-header.site nav a{color:var(--fg);text-decoration:none;padding:.3rem .75rem;border-radius:999px;font-size:.88rem;background:var(--code-bg);border:1px solid var(--border)}
+header.site nav{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none}
+header.site nav a{flex:none;color:var(--fg);text-decoration:none;padding:5px 12px;border-radius:999px;font-size:.88rem;background:var(--code-bg);border:1px solid var(--border)}
 header.site nav a:hover{border-color:var(--accent)}
 header.site nav a[aria-current]{color:var(--accent-fg);background:var(--accent);border-color:var(--accent)}
-header.site nav a.lang{font-size:.85rem;padding:.28rem .45rem}
-header.site nav .sep{width:1px;height:1rem;background:var(--border);margin:0 .35rem}
-main{max-width:680px;margin:0 auto;padding:1.4rem 1.25rem 3.5rem}
+@media (max-width:430px){header.site nav{gap:4px}header.site nav a{padding:6px 9px;font-size:.8rem}}
+.langs{display:flex;gap:2px}
+.langs a{color:var(--muted);text-decoration:none;font-size:.85rem;padding:4px 7px}
+.langs a[aria-current]{color:var(--fg);font-weight:600}
+main{max-width:680px;margin:0 auto;padding:1.4rem 14px 3.5rem}
 h1{font-size:1.55rem;line-height:1.25;margin:1rem 0 .6rem}
 h2{font-size:1.15rem;line-height:1.3}
 a{color:var(--link);text-underline-offset:2px}
@@ -125,8 +128,8 @@ function langToggle(nav: NavOpts): string {
   const target = (code: "de" | "en"): string =>
     `${nav.base}${nav.path || "/"}${nav.path?.includes("?") ? "&" : "?"}lang=${code}`;
   const link = (code: "de" | "en", label: string): string =>
-    `<a class="lang" href="${htmlEscape(target(code))}"${(nav.lang ?? "en") === code ? ' aria-current="true"' : ""} hreflang="${code}">${label}</a>`;
-  return `<span class="sep"></span>${link("de", "DE")}${link("en", "EN")}`;
+    `<a href="${htmlEscape(target(code))}"${(nav.lang ?? "en") === code ? ' aria-current="true"' : ""} hreflang="${code}">${label}</a>`;
+  return `<span class="langs">${link("de", "DE")}${link("en", "EN")}</span>`;
 }
 
 function renderNav(nav: NavOpts, wide: boolean): string {
@@ -134,8 +137,8 @@ function renderNav(nav: NavOpts, wide: boolean): string {
   const item = (key: NonNullable<NavOpts["active"]>, href: string, label: string): string =>
     `<a href="${href}"${nav.active === key ? ' aria-current="page"' : ""}>${label}</a>`;
   return `<header class="site"><div class="inner${wide ? " wide" : ""}">
-<a class="brand" href="${nav.base}/"><img src="${ICON}" alt="">Coaching Cockpit</a>
-<nav>${item("guide", `${nav.base}/`, labels.guide)}${item("routines", `${nav.base}/routines`, labels.routines)}${nav.signedIn ? item("data", `${nav.base}/account/data`, labels.data) : ""}${item("account", `${nav.base}/account`, nav.signedIn ? labels.account : labels.signIn)}${nav.admin ? item("admin", `${nav.base}/admin`, labels.admin) : ""}${langToggle(nav)}</nav>
+<div class="top"><a class="brand" href="${nav.base}/"><img src="${ICON}" alt="">Coaching Cockpit</a>${langToggle(nav)}</div>
+<nav>${item("guide", `${nav.base}/`, labels.guide)}${item("routines", `${nav.base}/routines`, labels.routines)}${nav.signedIn ? item("data", `${nav.base}/account/data`, labels.data) : ""}${item("account", `${nav.base}/account`, nav.signedIn ? labels.account : labels.signIn)}${nav.admin ? item("admin", `${nav.base}/admin`, labels.admin) : ""}</nav>
 </div></header>`;
 }
 
