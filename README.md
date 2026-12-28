@@ -167,8 +167,12 @@ coaching data, e-mail addresses, deployment URLs, or API keys** (issues and PRs 
 
 - [**coachctl**](https://github.com/OliverKrr/coachctl): the single-user coaching CLI for coding agents, with the record as plain files
 - [**Coach Glance**](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/coach-glance): shows the coach's daily note on a Garmin watch
+- [**garmin-connectiq**](https://github.com/OliverKrr/garmin-connectiq): all the Garmin watch apps, also Run Cockpit (a full-screen running page) and Sauna Cockpit (a sauna timer with heart rate)
 - [**voice-notes**](https://github.com/OliverKrr/voice-notes): speak a note into the watch; it arrives transcribed, also in an agent's inbox folder
 - [**hevy2garmin**](https://github.com/OliverKrr/hevy2garmin): puts Hevy gym workouts on Garmin Connect with exercises, sets and weights
+
+**Need a hand?** Give your AI assistant the link to this repository and ask it to help you run it or connect your app:
+https://github.com/OliverKrr/coaching-mcp
 
 ## License
 
