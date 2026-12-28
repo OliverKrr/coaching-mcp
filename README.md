@@ -124,6 +124,9 @@ The assistant can put its word for the day on a Garmin watch: the open-source ap
 per day from the user's Intervals.icu calendar. Hand your assistant its
 [setup guide](https://github.com/OliverKrr/garmin-connectiq/blob/main/apps/coach-glance/COACH_SETUP.md);
 [docs/integrations.md](docs/integrations.md#the-daily-note-on-a-garmin-watch) says what it needs.
+To speak a note into the watch and read it later as text, there is
+[Voice Notes](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/voice-notes) with its own
+[server](https://github.com/OliverKrr/voice-notes).
 
 ## Security posture
 
