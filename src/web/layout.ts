@@ -137,9 +137,16 @@ function renderNav(nav: NavOpts, wide: boolean): string {
   const item = (key: NonNullable<NavOpts["active"]>, href: string, label: string): string =>
     `<a href="${href}"${nav.active === key ? ' aria-current="page"' : ""}>${label}</a>`;
   return `<header class="site"><div class="inner${wide ? " wide" : ""}">
-<div class="top"><a class="brand" href="${nav.base}/"><img src="${ICON}" alt="">Coaching Cockpit</a>${langToggle(nav)}</div>
+<div class="top"><a class="brand" href="${nav.base}/"><img src="${ICON}" alt="">${APP_NAME}</a>${langToggle(nav)}</div>
 <nav>${item("guide", `${nav.base}/`, labels.guide)}${item("routines", `${nav.base}/routines`, labels.routines)}${nav.signedIn ? item("data", `${nav.base}/account/data`, labels.data) : ""}${item("account", `${nav.base}/account`, nav.signedIn ? labels.account : labels.signIn)}${nav.admin ? item("admin", `${nav.base}/admin`, labels.admin) : ""}</nav>
 </div></header>`;
+}
+
+const APP_NAME = "Coaching Cockpit";
+
+/** The browser tab, and the name a bookmark gets: the start page is the app itself. */
+function tabTitle(title: string, nav?: NavOpts): string {
+  return nav?.active === "guide" ? APP_NAME : `${title} · ${APP_NAME}`;
 }
 
 export function page(title: string, body: string, opts: PageOpts = {}): string {
@@ -152,7 +159,7 @@ export function page(title: string, body: string, opts: PageOpts = {}): string {
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f1">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161615">
 <link rel="icon" href="${ICON}">
-<title>${htmlEscape(title)}</title>
+<title>${htmlEscape(tabTitle(title, opts.nav))}</title>
 <style>${CSS}</style>
 </head>
 <body>

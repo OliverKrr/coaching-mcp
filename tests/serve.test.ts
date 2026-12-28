@@ -914,6 +914,7 @@ describe("heap-pressure detector", () => {
 describe("landing page setup guide", () => {
   it("serves the guide in English and German (query param + Accept-Language)", async () => {
     const en = await (await fetch(`${base}/`)).text();
+    expect(en).toContain("<title>Coaching Cockpit</title>");
     expect(en).toContain("Set up in five steps");
     expect(en).toContain(base); // the connector URL is shown for copy-paste
     expect(en).toContain("start_session"); // project-instructions block
@@ -929,6 +930,7 @@ describe("landing page setup guide", () => {
 
   it("explains the routine flow and renders pack templates at /routines", async () => {
     const en = await (await fetch(`${base}/routines`)).text();
+    expect(en).toMatch(/<title>[^<]+ · Coaching Cockpit<\/title>/);
     expect(en).toContain("Design it with your coach");
     expect(en).toContain("Weekly Review"); // template from the topic pack fixture
     expect(en).toContain("weekly, Sunday evening"); // parsed cadence shown
