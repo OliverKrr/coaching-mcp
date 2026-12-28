@@ -4,6 +4,10 @@ import type { ServeContext } from "./context.js";
 import { projectInstructions } from "./landing.js";
 import { REPO_URL, VERSION } from "./version.js";
 
+/** The Garmin watch app's own guide for assistants, on how to write its daily coach note. */
+const WATCH_NOTE_GUIDE =
+  "https://raw.githubusercontent.com/OliverKrr/garmin-connectiq/main/apps/coach-glance/COACH_SETUP.md";
+
 /**
  * The setup guide written for AI assistants, served as plain Markdown at
  * /ai-setup.md (with /llms.txt as the conventional entry point). A person can
@@ -135,6 +139,14 @@ ${projectInstructions("en")}
   Personal API, passed through from Garmin's published spec), and other MCP servers whose tools
   are mounted into this one connector.
 - **Notifications:** \`notify_user\` via Telegram, once the person linked the bot.
+
+## Optional: the daily note on a Garmin watch
+
+If the person has a Garmin watch and uses Intervals.icu, the free app Coach Glance shows one coach
+note per day on the watch: a status, the session's range from floor to ceiling, and why. You write
+it as a note in their Intervals.icu calendar, which needs an Intervals.icu connector that can write
+the calendar (the CSV exports here only read). Offer it once the coaching runs. How to set it up
+and what to write: ${WATCH_NOTE_GUIDE}
 
 ## Using it from several assistants
 

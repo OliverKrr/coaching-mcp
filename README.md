@@ -117,6 +117,14 @@ that it may share the record with others (re-read before rewriting, prefer exact
 decisions in the journal) and to map Claude-flavoured examples (projects, scheduled tasks,
 code execution) onto its own platform's features.
 
+## On the watch (optional)
+
+The assistant can put its word for the day on a Garmin watch: the open-source app
+[Coach Glance](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/coach-glance) shows one note
+per day from the user's Intervals.icu calendar. Hand your assistant its
+[setup guide](https://github.com/OliverKrr/garmin-connectiq/blob/main/apps/coach-glance/COACH_SETUP.md);
+[docs/integrations.md](docs/integrations.md#the-daily-note-on-a-garmin-watch) says what it needs.
+
 ## Security posture
 
 Per-user isolation is structural (one SQLite file per user; per-session MCP servers; tools never

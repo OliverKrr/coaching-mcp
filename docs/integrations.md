@@ -38,6 +38,17 @@ the account page.
   cap are parked in memory for 30 minutes and offered as a download link that opens only for the
   same user, signed in to the account page.
 
+## The daily note on a Garmin watch
+
+[Coach Glance](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/coach-glance) is a Garmin
+watch app that shows one coach note per day from the user's Intervals.icu calendar: a status, the
+session's range from floor to ceiling, and why, next to fitness, fatigue and form. The assistant
+writes the note, which takes a tool that can write the calendar: the `icu_*` tools above only read,
+so connect an Intervals.icu MCP server (below, or directly in the AI app). The app's
+[setup guide for AI assistants](https://github.com/OliverKrr/garmin-connectiq/blob/main/apps/coach-glance/COACH_SETUP.md)
+has the format and the rules to keep; in this server they fit in a reference or in the prompt of a
+morning routine.
+
 ## Connected MCP servers — the per-user gateway
 
 Some AI apps and plans (free Claude accounts, for example) allow only **one** custom MCP
