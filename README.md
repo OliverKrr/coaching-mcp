@@ -163,6 +163,13 @@ actively advertises this channel to its users: the MCP server instructions and t
 or PRs upstream on the user's behalf — described generically, and **never containing personal or
 coaching data, e-mail addresses, deployment URLs, or API keys** (issues and PRs are public).
 
+## Related projects
+
+- [**coachctl**](https://github.com/OliverKrr/coachctl): the single-user coaching CLI for coding agents, with the record as plain files
+- [**Coach Glance**](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/coach-glance): shows the coach's daily note on a Garmin watch
+- [**voice-notes**](https://github.com/OliverKrr/voice-notes): speak a note into the watch; it arrives transcribed, also in an agent's inbox folder
+- [**hevy2garmin**](https://github.com/OliverKrr/hevy2garmin): puts Hevy gym workouts on Garmin Connect with exercises, sets and weights
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
