@@ -177,6 +177,11 @@ coaching data, e-mail addresses, deployment URLs, or API keys** (issues and PRs 
 **Need a hand?** Give your AI assistant the link to this repository and ask it to help you run it or connect your app:
 https://github.com/OliverKrr/coaching-mcp
 
+## Support
+
+coaching-mcp is free. If it is useful to you, you can
+[leave a tip on Ko-fi](https://ko-fi.com/oliverkrr). It is optional and unlocks nothing.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
