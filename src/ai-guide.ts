@@ -118,7 +118,7 @@ If the documentation and what you see disagree, tell the person and go by what t
    "Coaching" and paste the project instructions below into its instructions.
 5. Start a conversation there. You call \`start_session\` first; on a fresh account it starts
    the onboarding interview.
-6. Optional, on the account page: connect integrations, Telegram, or further MCP servers.
+6. Optional, on the account page: connect integrations, Telegram, a voice notes service, or further MCP servers.
 
 ### Project instructions (English; a German version is on the human setup page)
 

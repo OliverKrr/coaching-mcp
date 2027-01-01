@@ -11,6 +11,7 @@ import { parseSecretsKey } from "./auth/secrets.js";
 import { NotifyService } from "./notify.js";
 import { authRateLimiter, RateLimiter } from "./ratelimit.js";
 import { TelegramBot } from "./telegram.js";
+import { handleCapture } from "./capture.js";
 import { handleTelegramWebhook } from "./telegram-webhook.js";
 import {
   handleAuthorize,
@@ -316,6 +317,11 @@ async function route(
   }
   if (path === "/telegram/webhook" && method === "POST") {
     await handleTelegramWebhook(ctx, req, res);
+    return;
+  }
+
+  if (path === "/capture") {
+    await handleCapture(ctx, req, res);
     return;
   }
 

@@ -7,8 +7,11 @@ import { appsForEmail } from "./apps-proxy.js";
 import { isAdminEmail } from "./auth/allowlist.js";
 import { startAccountLogin } from "./auth/oauth.js";
 import {
+  createCaptureKey,
   createTelegramLinkToken,
+  deleteCaptureKey,
   deleteWebSession,
+  getCaptureKeyMeta,
   listUserClients,
   revokeUserClient,
   type ConnectedClient,
@@ -219,6 +222,15 @@ export async function handleAccountRoute(
       // Every MCP request re-checks its token, so this app is cut off at its
       // next call while the user's other AI apps keep their sessions.
       if (n > 0) ctx.log(`ai app disconnected for ${auth.userId}`);
+      redirect(res, `${base}/account`);
+      return true;
+    }
+    if (path === "/account/capture") {
+      showCaptureKey(ctx, res, auth, lang, t);
+      return true;
+    }
+    if (path === "/account/capture/delete") {
+      deleteCaptureKey(ctx.authDb, auth.userId);
       redirect(res, `${base}/account`);
       return true;
     }
@@ -580,6 +592,59 @@ function telegramBlock(ctx: ServeContext, user: User, csrf: string, t: AccountSt
 <p><a href="${htmlEscape(link)}">${t.telegramConnect}</a></p>`;
 }
 
+/** The key for `POST /capture` (capture.ts): created, replaced and removed here. */
+function captureCard(ctx: ServeContext, user: User, csrf: string, t: AccountStrings): string {
+  const base = ctx.cfg.publicUrl;
+  const meta = getCaptureKeyMeta(ctx.authDb, user.id);
+  const button = (path: string, label: string, kind = "") =>
+    `<form method="post" action="${base}${path}">
+<input type="hidden" name="csrf" value="${csrf}">
+<button${kind ? ` class="${kind}"` : ""}>${label}</button>
+</form>`;
+  return `<div class="card">
+<h2>${t.captureTitle}</h2>
+<p class="muted">${t.captureIntro}</p>
+${
+  meta
+    ? `<p>${badge("ok", t.connected)} <span class="muted">(${t.captureSince} ${htmlEscape(meta.created_at)} UTC)</span></p>
+<p>${t.captureAddress}: <code>${htmlEscape(`${base}/capture`)}</code></p>
+${button("/account/capture", t.captureReplace, "quiet")}
+<p class="muted">${t.captureReplaceNote}</p>
+${button("/account/capture/delete", t.captureRemove, "danger")}`
+    : button("/account/capture", t.captureCreate)
+}
+</div>`;
+}
+
+/** Create the key and show it on the answer to the form: it is stored hashed, so never again. */
+function showCaptureKey(
+  ctx: ServeContext,
+  res: ServerResponse,
+  auth: WebAuth,
+  lang: Lang,
+  t: AccountStrings,
+): void {
+  const base = ctx.cfg.publicUrl;
+  const key = createCaptureKey(ctx.authDb, auth.userId);
+  ctx.log(`capture key created for ${auth.userId}`);
+  res.setHeader("cache-control", "no-store");
+  sendHtml(
+    res,
+    200,
+    page(
+      t.captureTitle,
+      `<h1>${t.captureTitle}</h1>
+<div class="card">
+<p><strong>${t.captureOnce}</strong> ${t.captureWhere}</p>
+<p>${t.captureAddress}:<br><code>${htmlEscape(`${base}/capture`)}</code></p>
+<p>${t.captureKey}:<br><code>${htmlEscape(key)}</code></p>
+<p><a href="${base}/account">${t.captureBack}</a></p>
+</div>`,
+      { nav: { base, active: "account", lang, signedIn: true, path: "/account" } },
+    ),
+  );
+}
+
 function gatewayStatusLabel(g: Gateway, t: AccountStrings): string {
   switch (g.status) {
     case "connected":
@@ -792,6 +857,7 @@ ${telegramBlock(ctx, user, csrf, t)}
 </div>
 
 ${aiAppsCard(ctx, user.id, csrf, t)}
+${captureCard(ctx, user, csrf, t)}
 ${integrationsCard}
 ${gatewaysCard}
 ${appsCard}
@@ -932,6 +998,20 @@ const ACCOUNT_EN = {
     "This download has expired (links last 30 minutes) or belongs to another account. Ask your coach to fetch the file again.",
   keysNote:
     "Keys are stored encrypted, are never shown again, and are removed with your account. New conversations in your AI app pick changes up immediately.",
+  captureTitle: "Voice notes",
+  captureIntro:
+    "Speak a note on the go and your coach reads it at the next session: a voice notes service sends the transcript into your coaching journal. It needs a key from here. The key can only add notes; it cannot read anything.",
+  captureCreate: "Create a key",
+  captureReplace: "Create a new key",
+  captureReplaceNote: "A new key replaces the present one, which stops working at once.",
+  captureRemove: "Remove the key",
+  captureSince: "key created",
+  captureAddress: "Address",
+  captureKey: "Key",
+  captureOnce: "Copy the key now: it is shown only this once.",
+  captureWhere:
+    "Enter it in the settings of your voice notes service. Whoever runs that service sets the address there.",
+  captureBack: "Back to account",
   telegramIntro:
     "Connect the server's Telegram bot: it notifies you about your access and storage quota, your coach can push scheduled check-in summaries to your phone, and anything you text the bot lands in your coaching journal for the next session.",
   telegramConnect: "Connect on Telegram →",
@@ -1043,6 +1123,20 @@ const ACCOUNT_DE: AccountStrings = {
     "Dieser Download ist abgelaufen (Links gelten 30 Minuten) oder gehört zu einem anderen Konto. Bitte deinen Coach, die Datei noch einmal zu holen.",
   keysNote:
     "Keys werden verschlüsselt gespeichert, nie wieder angezeigt und mit deinem Account gelöscht. Neue Unterhaltungen in deiner KI-App übernehmen Änderungen sofort.",
+  captureTitle: "Sprachnotizen",
+  captureIntro:
+    "Sprich unterwegs eine Notiz, und dein Coach liest sie in der nächsten Session: Ein Sprachnotizen-Dienst schickt den Text in dein Coaching-Journal. Er braucht dafür einen Schlüssel von hier. Der Schlüssel kann nur Notizen hinzufügen und nichts lesen.",
+  captureCreate: "Schlüssel erstellen",
+  captureReplace: "Neuen Schlüssel erstellen",
+  captureReplaceNote: "Ein neuer Schlüssel ersetzt den bisherigen, der dann sofort ungültig ist.",
+  captureRemove: "Schlüssel entfernen",
+  captureSince: "Schlüssel erstellt",
+  captureAddress: "Adresse",
+  captureKey: "Schlüssel",
+  captureOnce: "Kopiere den Schlüssel jetzt: Er wird nur dieses eine Mal angezeigt.",
+  captureWhere:
+    "Trag ihn in den Einstellungen deines Sprachnotizen-Dienstes ein. Die Adresse hinterlegt dort, wer den Dienst betreibt.",
+  captureBack: "Zurück zum Konto",
   telegramIntro:
     "Verbinde den Telegram-Bot dieses Servers: er informiert dich über Zugang und Speicherkontingent, dein Coach kann geplante Check-in-Zusammenfassungen aufs Handy schicken, und alles, was du dem Bot schreibst, landet für die nächste Session in deinem Coaching-Journal.",
   telegramConnect: "Auf Telegram verbinden →",

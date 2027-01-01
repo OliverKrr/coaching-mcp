@@ -691,3 +691,105 @@ describe("user-side Telegram: quick capture + notify_user", () => {
     await client.close();
   });
 });
+
+describe("capture key: notes from another service", () => {
+  const journal = (): string[] =>
+    (
+      ctx.tenants.open(carolId).prepare("SELECT entry FROM journal ORDER BY id").all() as Array<{
+        entry: string;
+      }>
+    ).map((r) => r.entry);
+  const capture = (key: string, body?: unknown): Promise<Response> =>
+    fetch(`${base}/capture`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const newKey = async (cookie: string, csrf: string): Promise<string> => {
+    const res = await adminPost(cookie, csrf, "/account/capture");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const html = await res.text();
+    expect(html).toContain(`<code>${base}/capture</code>`);
+    return /<code>(cap_[A-Za-z0-9_-]+)<\/code>/.exec(html)?.[1] ?? "";
+  };
+  let cookie = "";
+  let csrf = "";
+  let key = "";
+
+  it("is created on the account page, shown once and stored only as a hash", async () => {
+    cookie = await accountLogin(CAROL);
+    csrf = await csrfFor(cookie);
+    key = await newKey(cookie, csrf);
+    expect(key).toMatch(/^cap_/);
+    const page = await (await fetch(`${base}/account`, { headers: { cookie } })).text();
+    expect(page).toContain("/account/capture/delete");
+    expect(page).not.toContain(key);
+    expect(JSON.stringify(ctx.authDb.prepare("SELECT * FROM capture_keys").all())).not.toContain(
+      key,
+    );
+  });
+
+  it("appends a note once, however often it is sent", async () => {
+    expect((await capture(key)).status).toBe(200);
+    const before = journal().length;
+    const now = Math.floor(Date.now() / 1000);
+    const note = { id: "n1", recorded_at: now, transcript: " My calf is tight today. " };
+    for (let i = 0; i < 2; i++) {
+      const res = await capture(key, note);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ title: "coaching journal" });
+    }
+    expect(journal().slice(before)).toEqual(["[via voice note] My calf is tight today."]);
+
+    // One that waited on the watch says when it was spoken.
+    await capture(key, { id: "n2", recorded_at: 1760686200, transcript: "Slept badly" });
+    expect(journal().at(-1)).toBe("[via voice note] Slept badly (recorded 2025-10-17 07:30 UTC)");
+
+    const client = await mcpClient((await oauthLogin(CAROL)).access);
+    expect(toolText(await client.callTool({ name: "start_session", arguments: {} }))).toContain(
+      "[via voice note] Slept badly",
+    );
+    await client.close();
+  });
+
+  it("refuses what is not a note, and a note over the quota", async () => {
+    const before = journal().length;
+    expect((await capture(key, null)).status).toBe(400);
+    expect((await capture(key, { id: "n3", transcript: "  " })).status).toBe(400);
+    expect((await capture(key, { transcript: "no id" })).status).toBe(400);
+    expect((await capture(key, { id: "n3", transcript: "x".repeat(20_001) })).status).toBe(413);
+    ctx.authDb.prepare("UPDATE users SET quota_mb = 0 WHERE id = ?").run(carolId);
+    const full = await capture(key, { id: "n3", transcript: "one more" });
+    ctx.authDb.prepare("UPDATE users SET quota_mb = NULL WHERE id = ?").run(carolId);
+    expect(full.status).toBe(507);
+    expect(journal().length).toBe(before);
+  });
+
+  it("opens nothing else, and no other token opens it", async () => {
+    const mcp = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(mcp.status).toBe(401);
+    expect((await capture((await oauthLogin(CAROL)).access)).status).toBe(401);
+    expect((await fetch(`${base}/capture`)).status).toBe(401);
+  });
+
+  it("stops working when replaced, removed, or when the user is disabled", async () => {
+    const second = await newKey(cookie, csrf);
+    expect((await capture(key)).status).toBe(401);
+    expect((await capture(second)).status).toBe(200);
+    await adminPost(cookie, csrf, "/account/capture/delete");
+    expect((await capture(second)).status).toBe(401);
+
+    const third = await newKey(cookie, csrf);
+    const adminCookie = await accountLogin(ADMIN);
+    const adminCsrf = await csrfFor(adminCookie);
+    await adminPost(adminCookie, adminCsrf, `/admin/users/${carolId}/disable`);
+    expect((await capture(third, { id: "n4", transcript: "hello" })).status).toBe(401);
+    await adminPost(adminCookie, adminCsrf, `/admin/users/${carolId}/enable`);
+    expect((await capture(third)).status).toBe(401);
+  });
+});

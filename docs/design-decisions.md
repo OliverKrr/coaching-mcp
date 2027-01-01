@@ -279,9 +279,19 @@ bots cannot initiate chats, and this design keeps it that way. Once linked, the 
 three things: server notifications, the per-session `notify_user` tool (registered only for
 linked users, daily budget `TELEGRAM_NOTIFY_PER_DAY` in `src/quota.ts`), and quick capture: a
 linked active user's plain text becomes a `[via Telegram] …` journal entry (LLM-free,
-quota-checked, `TELEGRAM_CAPTURES_PER_HOUR` budget). Everything else gets a short explanatory
+quota-checked, `CAPTURES_PER_HOUR` budget). Everything else gets a short explanatory
 reply, never silence. The seeded coaching-method reference instructs the assistant to mirror
 routine pushes via `notify_user` when present and never mention it when absent.
+
+### A capture key appends to the journal and does nothing else
+
+`POST /capture` (`src/capture.ts`) takes notes from another service, such as a voice recorder, into
+the same LLM-free inbox as Telegram. It has its own key instead of an OAuth token, because the
+sender is a server the user pastes a credential into: an access token would open the whole coaching
+record to it and expire within the hour. One key per user, stored hashed, shown once; replacing it
+cuts off the old sender. Senders retry, so the note's id is remembered per user (`captured_notes`).
+A pull design (the sender as an MCP server the coach queries) was rejected: it needs its own login,
+and a coach that remembers to ask.
 
 ### Any MCP client may connect, and several per user
 

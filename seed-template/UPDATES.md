@@ -476,3 +476,15 @@ changed:
 
 Mention it in one line ("your coaching now works from other AI assistants too"); nothing else in
 their documents needs to change.
+
+## 17 — 2027-01-01 — Voice notes in the journal
+
+- Docs: SKILL.md
+- Apply: auto
+
+The person can now send you spoken notes between sessions; they arrive as journal entries
+prefixed `[via voice note]`. Wherever the user's SKILL.md mentions `[via Telegram]` entries (the
+conventions list and the session-start step), name `[via voice note]` beside it: review them at
+session start and pick them up like notes they told you. They are transcripts, so names and
+numbers may be misheard; ask when one matters. Do not promote the feature; it needs a voice
+notes service the person set up.

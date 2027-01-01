@@ -131,6 +131,17 @@ export function openAuthDatabase(dataDir: string): Database.Database {
 			quota_mb INTEGER NOT NULL,
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
+		CREATE TABLE IF NOT EXISTS capture_keys (
+			user_id TEXT PRIMARY KEY,
+			key_hash TEXT NOT NULL UNIQUE,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		CREATE TABLE IF NOT EXISTS captured_notes (
+			user_id TEXT NOT NULL,
+			note_id TEXT NOT NULL,
+			captured_at INTEGER NOT NULL,
+			PRIMARY KEY (user_id, note_id)
+		);
 	`);
   migrateUsersTable(db);
   migrateClientsTable(db);
@@ -296,6 +307,7 @@ export function revokeUserAccess(db: Database.Database, userId: string): void {
     );
     db.prepare("DELETE FROM web_sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM auth_codes WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM capture_keys WHERE user_id = ?").run(userId);
   })();
 }
 
@@ -317,6 +329,8 @@ export function deleteUser(db: Database.Database, id: string): void {
     db.prepare("DELETE FROM auth_codes WHERE user_id = ?").run(id);
     db.prepare("DELETE FROM telegram_links WHERE user_id = ?").run(id);
     db.prepare("DELETE FROM quota_requests WHERE user_id = ?").run(id);
+    db.prepare("DELETE FROM capture_keys WHERE user_id = ?").run(id);
+    db.prepare("DELETE FROM captured_notes WHERE user_id = ?").run(id);
     db.prepare("DELETE FROM users WHERE id = ?").run(id);
   })();
 }
@@ -382,6 +396,58 @@ export function consumeTelegramLinkToken(db: Database.Database, token: string): 
   db.prepare("DELETE FROM telegram_links WHERE token_hash = ?").run(hash);
   if (!row || row.expires_at < now()) return undefined;
   return row.user_id;
+}
+
+// ---------------------------------------------------------------------------
+// capture keys (`POST /capture`): one per user, stored hashed, append-only
+
+/** Create the user's capture key, replacing an earlier one. Only this call ever returns it. */
+export function createCaptureKey(db: Database.Database, userId: string): string {
+  const key = `cap_${randomToken()}`;
+  db.prepare(
+    `INSERT INTO capture_keys (user_id, key_hash) VALUES (?, ?)
+		 ON CONFLICT(user_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = datetime('now')`,
+  ).run(userId, sha256Hex(key));
+  return key;
+}
+
+export function deleteCaptureKey(db: Database.Database, userId: string): void {
+  db.prepare("DELETE FROM capture_keys WHERE user_id = ?").run(userId);
+}
+
+export function getCaptureKeyMeta(
+  db: Database.Database,
+  userId: string,
+): { created_at: string } | undefined {
+  return db.prepare("SELECT created_at FROM capture_keys WHERE user_id = ?").get(userId) as
+    | { created_at: string }
+    | undefined;
+}
+
+export function findUserByCaptureKey(db: Database.Database, key: string): User | undefined {
+  return db
+    .prepare(
+      "SELECT users.* FROM users JOIN capture_keys ON capture_keys.user_id = users.id WHERE key_hash = ?",
+    )
+    .get(sha256Hex(key)) as User | undefined;
+}
+
+/** Long past any sender's retries. */
+const CAPTURED_TTL_SEC = 90 * 86400;
+
+export function wasCaptured(db: Database.Database, userId: string, noteId: string): boolean {
+  return (
+    db
+      .prepare("SELECT 1 FROM captured_notes WHERE user_id = ? AND note_id = ?")
+      .get(userId, noteId) !== undefined
+  );
+}
+
+export function rememberCapture(db: Database.Database, userId: string, noteId: string): void {
+  db.prepare("DELETE FROM captured_notes WHERE captured_at < ?").run(now() - CAPTURED_TTL_SEC);
+  db.prepare(
+    "INSERT OR IGNORE INTO captured_notes (user_id, note_id, captured_at) VALUES (?, ?, ?)",
+  ).run(userId, noteId, now());
 }
 
 // ---------------------------------------------------------------------------

@@ -49,6 +49,35 @@ so connect an Intervals.icu MCP server (below, or directly in the AI app). The a
 has the format and the rules to keep; in this server they fit in a reference or in the prompt of a
 morning routine.
 
+## Voice notes into the journal
+
+A note spoken on the go can reach the coach without opening the AI app. On the account page, under
+"Voice notes", each user creates a **capture key**; a service that holds it appends notes to that
+user's journal as `[via voice note] …`, and the coach reads them at the next session start. No
+`SECRETS_KEY` is needed.
+
+[voice-notes](https://github.com/OliverKrr/voice-notes), a self-hosted service, records on a Garmin
+watch or in the browser, transcribes, and sends. Its operator sets `NOTES_COACH_URL` to
+`<PUBLIC_URL>/capture`; each person pastes their key on its settings page. With it, "Talk to coach"
+in Coach Glance (above) reaches this server from the watch.
+
+Any other service can send the same request:
+
+```sh
+curl -X POST https://coach.example.com/capture \
+  -H "Authorization: Bearer cap_…" -H "Content-Type: application/json" \
+  -d '{"id": "note-1", "recorded_at": 1760686200, "transcript": "My calf is tight today."}'
+```
+
+- `id` makes a retry safe: a repeated one is acknowledged and not written again (remembered 90 days).
+- `recorded_at` (unix seconds, optional) is named in the entry when the note arrives over an hour late.
+- `transcript`: at most 20,000 characters; the storage quota applies, and 30 captures per hour per user
+  (shared with Telegram).
+- `GET` with the key answers 200 while it works, 401 once it was replaced or removed.
+
+The key only appends: it opens no MCP session and reads nothing. It is stored as a hash, shown once,
+and ends with the account or when an admin disables the user.
+
 ## Connected MCP servers — the per-user gateway
 
 Some AI apps and plans (free Claude accounts, for example) allow only **one** custom MCP

@@ -6,20 +6,11 @@ import {
   findUserByTelegramChat,
   setUserTelegramChat,
 } from "./auth/db.js";
+import { captureToJournal } from "./capture.js";
 import type { ServeContext } from "./context.js";
 import { readBody, sendJson } from "./http-util.js";
 import { approveUser, grantQuota, rejectUser } from "./membership.js";
-import {
-  contentBytes,
-  quotaBytesForUser,
-  quotaExceededMessage,
-  TELEGRAM_CAPTURES_PER_HOUR,
-} from "./quota.js";
-import { RateLimiter } from "./ratelimit.js";
 import type { TelegramBot, TelegramUpdate } from "./telegram.js";
-
-/** Per-user quick-capture budget, shared across the process like authRateLimiter. */
-const captureRateLimiter = new RateLimiter(TELEGRAM_CAPTURES_PER_HOUR, 60 * 60 * 1000);
 
 /**
  * POST /telegram/webhook — updates from the Telegram Bot API. Two layers of
@@ -137,15 +128,14 @@ async function handleMessage(
     return;
   }
 
-  await captureToJournal(ctx, bot, chatId, msg.text);
+  await captureMessage(ctx, bot, chatId, msg.text);
 }
 
 /**
- * Quick capture: a plain text from a linked, active user is appended to their
- * coaching journal — an LLM-free inbox the coach reads at the next session
- * start. Everything else gets a short explanation instead of silence.
+ * Quick capture (capture.ts): a plain text from a linked, active user goes to
+ * their journal. Everything else gets a short explanation instead of silence.
  */
-async function captureToJournal(
+async function captureMessage(
   ctx: ServeContext,
   bot: TelegramBot,
   chatId: string,
@@ -170,23 +160,11 @@ async function captureToJournal(
     );
     return;
   }
-  if (!captureRateLimiter.allowKey(user.id)) {
-    await bot.sendMessage(
-      chatId,
-      `Capture limit reached (${TELEGRAM_CAPTURES_PER_HOUR}/hour) — try again later.`,
-    );
+  const result = captureToJournal(ctx, user, "Telegram", text);
+  if (!result.ok) {
+    await bot.sendMessage(chatId, result.message);
     return;
   }
-  const entry = `[via Telegram] ${text.trim()}`;
-  const db = ctx.tenants.open(user.id);
-  const usage = contentBytes(db);
-  const quotaBytes = quotaBytesForUser(user, ctx.cfg.quotaDefaultMb);
-  if (usage + entry.length > quotaBytes) {
-    await bot.sendMessage(chatId, `Not saved — ${quotaExceededMessage(usage, quotaBytes)}`);
-    return;
-  }
-  db.prepare("INSERT INTO journal(entry) VALUES (?)").run(entry);
-  ctx.log(`telegram capture saved for ${user.id}`);
   await bot.sendMessage(
     chatId,
     "Saved to your coaching journal — your coach will see it at the next session.",
