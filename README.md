@@ -18,6 +18,8 @@ tokens or secrets.
 
 ![Your chat app talks to coaching-mcp, which keeps a record of your own](docs/flow.svg)
 
+The same with pictures, and what goes well with it: [oliverkrr.de/projects/coaching-mcp](https://oliverkrr.de/projects/coaching-mcp/)
+
 > Coaching one athlete in Claude Code, on a machine of your own? [coachctl](https://github.com/OliverKrr/coachctl)
 > is the single-user alternative: the record as plain files in a git workspace, a CLI instead of a
 > server, and an importer for snapshots of this server. This server stays the choice for claude.ai
