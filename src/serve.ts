@@ -25,6 +25,7 @@ import {
 import type { ServeConfig, ServeContext } from "./context.js";
 import { sendJson } from "./http-util.js";
 import { langCookieHeader } from "./web/i18n.js";
+import { sideMenuCookieHeader } from "./web/side-menu.js";
 import { sendAiGuide } from "./ai-guide.js";
 import { renderLanding, renderRoutines } from "./landing.js";
 import { McpSessionManager } from "./mcp-http.js";
@@ -325,9 +326,9 @@ async function route(
     return;
   }
 
-  // A ?lang= click on the header toggle persists the choice for every page.
-  const langCookie = langCookieHeader(url);
-  if (langCookie) res.setHeader("set-cookie", langCookie);
+  // A click on the language (?lang=) or menu switch (?menu=) persists the choice for every page.
+  const chosen = [langCookieHeader(url), sideMenuCookieHeader(url)].filter((c) => c !== undefined);
+  if (chosen.length > 0) res.setHeader("set-cookie", chosen);
 
   if (await handleAccountRoute(ctx, mcpSessions, req, res, url)) return;
   if (await handleAdminRoute(ctx, mcpSessions, req, res, url)) return;

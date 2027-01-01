@@ -50,6 +50,7 @@ import {
 } from "./http-util.js";
 import { pickLang, type Lang } from "./web/i18n.js";
 import { page } from "./web/layout.js";
+import { withSideMenu } from "./web/side-menu.js";
 import { badge, emailText } from "./web/ui.js";
 import type { McpSessionManager } from "./mcp-http.js";
 import { snapshotDocuments } from "./snapshot.js";
@@ -149,7 +150,7 @@ export async function handleAccountRoute(
       res.end(item.data);
       return true;
     }
-    return handleDataGet(ctx, res, auth, url, lang);
+    return withSideMenu(req, url, () => handleDataGet(ctx, res, auth, url, lang));
   }
 
   if (req.method === "POST") {

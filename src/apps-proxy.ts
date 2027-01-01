@@ -31,11 +31,11 @@ import { page } from "./web/layout.js";
 export const USER_HEADER = "x-forwarded-email";
 
 /**
- * This server's own cookies (the account session, src/account.ts, and the language choice,
- * src/web/i18n.ts). They never reach a proxied app, which has no use for them and must not be
+ * This server's own cookies (the account session, src/account.ts, and the language and
+ * menu choices, src/web/i18n.ts and side-menu.ts). They never reach a proxied app, which has no use for them and must not be
  * able to replay the login, and an app may not set them either.
  */
-const OWN_COOKIES = new Set(["account_session", "lang"]);
+const OWN_COOKIES = new Set(["account_session", "lang", "side_menu"]);
 
 /** The Cookie header without this server's own cookies; undefined when nothing is left. */
 export function stripOwnCookies(cookie: string | string[] | undefined): string | undefined {

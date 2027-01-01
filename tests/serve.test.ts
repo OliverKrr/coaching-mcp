@@ -945,6 +945,21 @@ describe("landing page setup guide", () => {
     expect(landing).toContain("/routines");
   });
 
+  it("hides the data menu on request and remembers it", async () => {
+    const cookie = await accountLogin(ALICE);
+    const url = `${base}/account/data/history`;
+    const shown = await (await fetch(url, { headers: { cookie } })).text();
+    expect(shown).toContain('<aside class="side">');
+    expect(shown).toContain('href="?menu=off"');
+    const res = await fetch(`${url}?kind=section&menu=off`, { headers: { cookie } });
+    expect(res.headers.get("set-cookie")).toContain("side_menu=off");
+    expect(await res.text()).toContain('href="?kind=section&amp;menu=on"');
+    const hidden = await (
+      await fetch(url, { headers: { cookie: `${cookie}; side_menu=off` } })
+    ).text();
+    expect(hidden).not.toContain('<aside class="side">');
+  });
+
   it("persists an explicit ?lang= choice via cookie, all the way into the account area", async () => {
     const res = await fetch(`${base}/?lang=de`, { redirect: "manual" });
     const setCookie = res.headers.get("set-cookie") ?? "";

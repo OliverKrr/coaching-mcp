@@ -10,6 +10,7 @@ import { JOURNAL_COLUMNS } from "./utils/journal.js";
 import { checkWrite, DOC_MAX_BYTES, ENTRY_MAX_BYTES, quotaBytesForUser } from "./quota.js";
 import type { Lang } from "./web/i18n.js";
 import { type NavOpts, page } from "./web/layout.js";
+import { sideMenuHidden, sideMenuHref } from "./web/side-menu.js";
 import { badge } from "./web/ui.js";
 
 /**
@@ -132,7 +133,11 @@ type DataNav = "overview" | "journal" | "open-items" | "routines" | "history";
 function dataShell(base: string, active: DataNav, t: typeof DATA_EN, body: string): string {
   const item = (key: DataNav | null, href: string, label: string): string =>
     `<a href="${href}"${key !== null && key === active ? ' aria-current="page"' : ""}>${label}</a>`;
+  if (sideMenuHidden()) {
+    return `<a class="fold" href="${sideMenuHref("on")}">☰ ${t.menuShow}</a>${body}`;
+  }
   return `<div class="withside"><aside class="side">
+<a class="fold" href="${sideMenuHref("off")}">« ${t.menuHide}</a>
 ${item("overview", `${base}/account/data`, t.navOverview)}
 ${item(null, `${base}/account/data#sections`, t.navSections)}
 ${item(null, `${base}/account/data#references`, t.navReferences)}
@@ -1167,6 +1172,8 @@ function purgeHistory(
 // change. Error pages (errorPage/backBar above) deliberately stay English.
 
 const DATA_EN = {
+  menuHide: "Hide menu",
+  menuShow: "Show menu",
   navOverview: "Overview",
   navSections: "Sections",
   navReferences: "References",
@@ -1263,6 +1270,8 @@ const DATA_EN = {
 };
 
 const DATA_DE: typeof DATA_EN = {
+  menuHide: "Menü ausblenden",
+  menuShow: "Menü einblenden",
   navOverview: "Übersicht",
   navSections: "Sektionen",
   navReferences: "Referenzen",
