@@ -58,7 +58,7 @@ const CSS = `*{box-sizing:border-box}
 --bg:#161615;--surface:#21211f;--fg:#ececea;--muted:#a3a39d;--border:#363633;--link:#8ab4ff;
 --accent:#d966ff;--accent-fg:#0e1726;--danger:#ff8a80;--ok:#5fd38a;--warn:#f5c04a;--code-bg:#2b2b29}}
 body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
-header.site{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);background:var(--bg)}
+header.site{border-bottom:1px solid var(--border);background:var(--bg)}
 header.site .inner{max-width:680px;margin:0 auto;padding:10px 14px 8px}
 header.site .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header.site .inner.wide,main.wide{max-width:min(1500px,95vw)}
