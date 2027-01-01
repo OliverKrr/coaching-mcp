@@ -172,6 +172,10 @@ coaching data, e-mail addresses, deployment URLs, or API keys** (issues and PRs 
 
 ## Related projects
 
+![You speak into the watch, your server writes it down, the AI coach decides, your calendar gets the note, and the watch shows it](docs/together.svg)
+
+This is how they play together. Each also works alone: **[oliverkrr.de](https://oliverkrr.de/)** shows them all with pictures and helps you pick the parts you need.
+
 - [**coachctl**](https://github.com/OliverKrr/coachctl): the single-user coaching CLI for coding agents, with the record as plain files
 - [**Coach Glance**](https://github.com/OliverKrr/garmin-connectiq/tree/main/apps/coach-glance) ([Connect IQ Store](https://apps.garmin.com/apps/89c26703-facc-46fc-81ab-c012d02f5a10)): shows the coach's daily note on a Garmin watch
 - [**garmin-connectiq**](https://github.com/OliverKrr/garmin-connectiq): all the Garmin watch apps, also Run Cockpit (a full-screen running page) and Sauna Cockpit (a sauna timer with heart rate)
