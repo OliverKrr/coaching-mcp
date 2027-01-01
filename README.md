@@ -16,6 +16,8 @@ during a conversational onboarding. Users connect from their own AI app via its 
 custom-connector flow, and can connect several apps to the same account at once; nobody handles
 tokens or secrets.
 
+![Your chat app talks to coaching-mcp, which keeps a record of your own](docs/flow.svg)
+
 > Coaching one athlete in Claude Code, on a machine of your own? [coachctl](https://github.com/OliverKrr/coachctl)
 > is the single-user alternative: the record as plain files in a git workspace, a CLI instead of a
 > server, and an importer for snapshots of this server. This server stays the choice for claude.ai
