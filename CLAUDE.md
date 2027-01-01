@@ -32,6 +32,7 @@ just dev            # stdio single-user server via tsx
 just serve          # multi-user HTTP server via tsx (needs PUBLIC_URL and OIDC_* env)
 just snapshot [dir] # build, then snapshot the local DB (default ./snapshots)
 just docker-build   # local image
+just screenshots    # the README's pictures, from scripts/demo-server.ts with made-up data
 just update-deps    # npm-check-updates -u && npm install
 just release X.Y.Z  # stamp, gate, commit, tag, push, GitHub release (RELEASING.md)
 ```
@@ -39,6 +40,9 @@ just release X.Y.Z  # stamp, gate, commit, tag, push, GitHub release (RELEASING.
 Without `just`: `npm run build|test|check|check:fix|check:types|dev`. Before calling a change
 done, run `just check`, `just types` and `just test`; `just release` runs the same gate and aborts
 on any failure.
+
+The README's screenshots show the pages as they are now: after a change to one of them run
+`just screenshots` and commit the pictures with it. They hold invented data only.
 
 The version lives in both `package.json` and `src/version.ts`. Let `just release` stamp them
 rather than editing either by hand, because a mismatch between them has happened before.

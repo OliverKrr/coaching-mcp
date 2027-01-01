@@ -1,4 +1,4 @@
-# coaching-mcp
+# <img src="docs/icon.png" width="40" alt=""> coaching-mcp
 
 [![ci](https://github.com/OliverKrr/coaching-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/OliverKrr/coaching-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/OliverKrr/coaching-mcp?sort=semver)](https://github.com/OliverKrr/coaching-mcp/releases)
@@ -25,11 +25,11 @@ The same container serves a small human-facing site — setup guide, routines, a
 self-service account area — server-rendered, bilingual (English/German), dark-mode aware, and
 with **zero JavaScript** (`script-src 'none'`):
 
-| The setup guide every user starts from                    | Self-service account page (dark mode)                             |
-| --------------------------------------------------------- | ----------------------------------------------------------------- |
-| ![Setup guide landing page](docs/screenshots/landing.png) | ![Account page in dark mode](docs/screenshots/account-dark.png)   |
-| **Routines — designed in chat, run as scheduled tasks**   | **Every document editable in the browser**                        |
-| ![Routines page](docs/screenshots/routines.png)           | ![Data editor with markdown preview](docs/screenshots/editor.png) |
+| The setup guide every user starts from                    | Self-service account page (dark mode)                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------ |
+| ![Setup guide landing page](docs/screenshots/landing.png) | ![Account page in dark mode](docs/screenshots/account-dark.png)    |
+| **Routines — designed in chat, run as scheduled tasks**   | **Every document editable in the browser**                         |
+| ![Routines page](docs/screenshots/routines.png)           | ![A reference document in the editor](docs/screenshots/editor.png) |
 
 ```
 AI app — Claude, ChatGPT, Gemini, … (per-user MCP connector, OAuth 2.1 + PKCE)

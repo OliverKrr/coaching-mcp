@@ -23,6 +23,10 @@ fix:
 types:
     npm run check:types
 
+# Renew the README's screenshots from a demo server with made-up data (needs Chrome and uv)
+screenshots:
+    uv run scripts/screenshots.py
+
 # Upgrade all deps to latest then reinstall
 update-deps:
     npx npm-check-updates -u
